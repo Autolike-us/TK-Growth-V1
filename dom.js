@@ -55,6 +55,7 @@ globalThis.AuroraDOM={
   if(e)return a?AuroraSelectors.profileName(a.href)?.toLowerCase()||null:null;
   return row.matches('[data-e2e="comment-level-1"]')?null:this.names(row)[0]||null;
  },
+ commentText(row){const e=row.querySelector('[data-e2e="comment-level-1"]'),t=s=>String(s||'').replace(/\s+/g,' ').trim();return e?t(e.innerText):t(row.innerText).replace(new RegExp('^@?'+(this.commentAuthor(row)||'').replace(/\./g,'\\.')+'\\s*'),'');},
  commenters(root){return [...new Set(this.commentRows(root).map(row=>this.commentAuthor(row)).filter(Boolean))];},
  listDialog(source){
   const known=[...document.querySelectorAll('[role="dialog"],[data-e2e="follow-info-popup"],[class*="DivModalContainer"]')].filter(this.visible).find(e=>new RegExp(`\\b${this.W.list(source)}\\b`,'i').test(e.getAttribute('aria-label')||e.textContent||''));

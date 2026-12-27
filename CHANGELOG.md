@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.0 — Choose better, answer more
+- **Never touch**: a list of friends, customers and competitors that every task skips. It is read again before every step and when you approve a preview.
+- **Account filters**: skip private accounts, accounts without a photo or videos, and accounts with more followers than you choose. What cannot be read is skipped, with the reason.
+- **Old videos**: skip videos older than a number of days.
+- **Commenters**: the owner of the video and you are left out, the preview shows what each person wrote, and you can ask only for people who used certain words.
+- A preview says when an account is private, because a follow is then a request.
+- **What Aurora really did**: every real action with date, account, comment and result, and a CSV download.
+- **Reply helper**: reads new comments on your own newest videos and suggests an answer in English or Spanish. You copy it and send it yourself.
+- **My videos**: your videos by views, likes or likes per 100 views, with a CSV download.
+
 ## 1.3.2 — Who wrote the comment
 - Commenters are read from the name next to a comment, as TikTok builds its page now. People mentioned in a comment, and replies, are not taken for the writer.
 - The same reading confirms that your own comment was posted.

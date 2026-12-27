@@ -1,6 +1,6 @@
 (()=>{
  if(globalThis.__auroraContent)return;globalThis.__auroraContent=true;
- const D=AuroraDOM,S=AuroraSelectors,W=AuroraWords;let locked=false;
+ const D=AuroraDOM,S=AuroraSelectors,W=AuroraWords,F=AuroraFacts;let locked=false;
  // Short trace of what this step saw; sent back with the result so the background can log it (never includes cookies or tokens).
  let trace=[];const T=(...a)=>{trace.push(a.join(' ').slice(0,160));if(trace.length>40)trace.shift();};
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -70,12 +70,17 @@
   return [...found].slice(0,limit);
  }
  async function receipt(key,status){const {receipts={}}=await chrome.storage.local.get('receipts');receipts[key]={status,time:Date.now()};await chrome.storage.local.set({receipts});}
- async function perform(key,id,click,confirm,message){
+ // Accounts to leave alone: null, or the reason.
+ const out=(c,name)=>(c.never||[]).includes(name)?'on your never touch list':c.exclude.includes(name)?'excluded':null;
+ // The person's own record of every real action: what, when, on whom, from which account.
+ async function record(key,rec,result){if(!rec)return;const {actionLog=[]}=await chrome.storage.local.get('actionLog');actionLog.push({t:Date.now(),me:key.split(':')[0],act:key.split(':')[1],user:rec.user||'',url:rec.url||'',comment:rec.comment||'',result});await chrome.storage.local.set({actionLog:actionLog.slice(-10000)});}
+ async function perform(key,id,click,confirm,message,rec){
   const {receipts={}}=await chrome.storage.local.get('receipts');
   if(receipts[key])return {message:`Skipped: this action was already ${receipts[key].status}. Check TikTok before creating another task.`};
   await think(900,2600);
   await active(id);await receipt(key,'attempted');await active(id);await click();T('click sent');
   const ok=await until(confirm,id,9000);T('confirmed',!!ok);
+  await record(key,rec,ok?'done':'sent, not confirmed');
   if(!ok)throw Error('Action was sent but could not be confirmed. It will not be automatically repeated. Check TikTok.');
   await receipt(key,'confirmed');return {performed:true,message};
  }
@@ -93,7 +98,8 @@
   // TikTok also accepts the numeric account id in the address; the video id (already matched above) is then the proof of identity.
   if(!author||(!/^\d+$/.test(urlAuthor)&&author!==urlAuthor))throw Error('Cannot verify the video author'+(author?` (page shows @${author}, expected @${urlAuthor})`:' (no author link found on the page)')+'. Nothing submitted.');
   if(actor&&author===actor)return {message:'Skipped: this is your own post.'};
-  if(c.exclude.includes(author))return {message:'Skipped: excluded post author.'};
+  {const why=out(c,author);if(why)return {message:`Skipped: @${author} is ${why}.`};}
+  if(c.action!=='follow'){const old=F.tooOld(S.postURL(location.href),c.maxAge);if(old!==false)return {message:old?`Skipped: older than ${c.maxAge} days.`:'Skipped: the date of this video could not be read.'};}
   if(D.isAd(root))return {message:'Skipped: this is an ad.'};
   if(c.action==='follow'){
    const btn=await until(()=>authorFollow(D.scope()&&D.author(D.scope())===author?D.scope():root)||authorFollow(root),id,10000);
@@ -101,7 +107,7 @@
    if(/^(Following|Friends|Requested)$/i.test(followLabel(btn)))return {message:'Skipped: already following or requested.'};
    if(c.dry)return {preview:true,message:`Preview: follow @${author}. No change made.`,items:[{act:'follow',user:author,url:`https://www.tiktok.com/@${author}`}]};
    if(!actor)throw Error('Cannot identify the signed-in account. Refresh TikTok.');
-   return perform(`${actor}:follow:${author}:${id}`,id,()=>(authorFollow(root)||btn).click(),()=>{const b=authorFollow(root);return !b||/^(Following|Friends|Requested)$/i.test(followLabel(b));},`Followed @${author}.`);
+   return perform(`${actor}:follow:${author}:${id}`,id,()=>(authorFollow(root)||btn).click(),()=>{const b=authorFollow(root);return !b||/^(Following|Friends|Requested)$/i.test(followLabel(b));},`Followed @${author}.`,{user:author,url:S.postURL(location.href)});
   }
   if(c.action==='like'){
    const button=await until(()=>D.likeButton(root,author),id);if(!button&&/\/photo\//.test(location.pathname))return {message:'Skipped: Like control not found on this photo post (photo layouts can differ). Use Check page if this repeats.'};if(!button)throw Error(`Cannot identify a unique video Like control (found ${D.likeCandidates(root).length}; the page has ${document.querySelectorAll('[data-e2e="browse-like-icon"],[data-e2e="like-icon"]').length} like icons, ${[...document.querySelectorAll('[data-e2e="browse-like-icon"],[data-e2e="like-icon"]')].filter(e=>D.visible(e)).length} visible).`);
@@ -113,7 +119,7 @@
    return perform(`${actor}:like:${S.pageKey(location.href)}:${id}`,id,()=>{
     // Last look before the click: on a video you already like, this same button takes the like away.
     const now=D.likeButton(root.isConnected?root:(videoRoot()||document),author);if(!now||D.likeState(now)!==false)throw Object.assign(Error('Skipped: the video changed right before the click (it may already be liked). No click was sent.'),{noClick:true});
-    now.click();},()=>D.likeState(D.likeButton(root,author))===true,'Liked video.').catch(e=>{if(e.noClick)return {message:e.message};throw e;});
+    now.click();},()=>D.likeState(D.likeButton(root,author))===true,'Liked video.',{user:author,url:S.postURL(location.href)}).catch(e=>{if(e.noClick)return {message:e.message};throw e;});
   }
   if(c.action==='comment'){
    // The page can replace the comment box while typing, so always look it up fresh instead of holding on to one element.
@@ -160,7 +166,7 @@
    {const f=findField();T('typed',[...want].length,'characters');if(!f||D.fieldText(f).trim()!==want)throw Error('Typing did not complete as expected. Nothing was submitted.');}
    const submit=await until(()=>D.commentSubmit(live())||D.commentSubmit(document),id,5000);T('post button found',!!submit,'box still attached',field.isConnected);
    if(!submit)throw Error('Comment prepared but Post control is unavailable. Nothing was submitted.');
-   return perform(key,id,()=>submit.click(),()=>{const f=findField();return (!f||!D.fieldText(f).trim())&&ownComment();},'Posted your comment.');
+   return perform(key,id,()=>submit.click(),()=>{const f=findField();return (!f||!D.fieldText(f).trim())&&ownComment();},'Posted your comment.',{user:author,url:S.postURL(location.href),comment:want});
   }
   throw Error('Unsupported post action.');
 
@@ -185,9 +191,16 @@
   }
   if(S.pageKey(location.href)!==startKey){history.back();await wait(1200);}
  }
+ // The account filters: opens nothing, reads the profile that is on screen.
+ async function unwanted(c,name,id){
+  if(!F.wants(c))return null;const read=()=>F.profile(name,D.scope()||document.body,emptyWhy({username:name}));
+  let f=read();for(let t=0;t<8000&&/^could not/.test(F.reject(c,f)||'');t+=500){await active(id);await wait(500);f=read();}
+  T('profile facts',JSON.stringify(f));return F.reject(c,f);
+ }
  async function walk(s,c,id,actor){
   const name=s.username||null,label=name?'@'+name:s.label;
-  if(name){if(S.profileName(location.href)?.toLowerCase()!==name)throw Error('Profile changed; refusing to act on a different account.');if(c.exclude.includes(name)||actor===name)return {message:'Skipped: own or excluded profile.'};}
+  if(name){if(S.profileName(location.href)?.toLowerCase()!==name)throw Error('Profile changed; refusing to act on a different account.');const why=out(c,name);if(why)return {message:`Skipped: @${name} is ${why}.`};if(actor===name)return {message:'Skipped: your own profile.'};
+   const no=await unwanted(c,name,id);if(no)return {message:`Skipped @${name}: ${no}.`};}
   const startKey=S.pageKey(location.href);
   if(inVideo())await closeVideo(startKey);
   const tile=await until(()=>tilesOf(s)[0]||(emptyWhy(s)?'none':null),id,15000);
@@ -285,13 +298,13 @@
     }
     stale=0;seen.add(row.name);
     row.li.scrollIntoView({block:'center',behavior:'instant'});
-    if(c.exclude.includes(row.name)||row.name===actor){skipped++;continue;}
+    if(out(c,row.name)||row.name===actor){skipped++;continue;}
     const st=state(row.btn);
     if(st!=='follow'){skipped++;continue;}   // already following / requested
     await progress(id,acted,label+': @'+row.name+' — '+(c.dry?'checking':'following')+'…',0,seen.size,max);
     if(c.dry){acted++;items.push({act:'follow',user:row.name,url:'https://www.tiktok.com/@'+row.name});await progress(id,acted,label+': @'+row.name+' checked · '+acted+'/'+max,0,seen.size,max);continue;}
     if(!actor)throw Error('Cannot identify the signed-in account. Refresh TikTok.');
-    const r=await perform(`${actor}:follow:${row.name}:${id}`,id,()=>{(rows().find(x=>x.name===row.name)||row).btn.click();},()=>{const now=rows().find(x=>x.name===row.name);return !now||state(now.btn)==='done';},`Followed @${row.name}.`);
+    const r=await perform(`${actor}:follow:${row.name}:${id}`,id,()=>{(rows().find(x=>x.name===row.name)||row).btn.click();},()=>{const now=rows().find(x=>x.name===row.name);return !now||state(now.btn)==='done';},`Followed @${row.name}.`,{user:row.name,url:'https://www.tiktok.com/@'+row.name});
     if(r.performed){
      acted++;
      const ms=Math.round(c.delay*1000*(1+Math.random()*0.4));
@@ -306,6 +319,14 @@
   const extra=skipped?` (${skipped} skipped)`:'';
   return c.dry?{preview:true,count:acted,items,message:`Preview: would follow ${acted} account${acted===1?'':'s'} from the ${label}${extra}: ${items.map(x=>'@'+x.user).join(', ')}. Nothing changed.`}:{performed:true,count:acted,message:`Followed ${acted} account${acted===1?'':'s'} from the ${label}${extra}.`};
  }
+ // Who wrote what under the open video.
+ const commentsOf=root=>D.commentRows(root).map(row=>({user:D.commentAuthor(row),text:D.commentText(row)})).filter(x=>x.user);
+ // The page can open on "You may like" or with the comments closed: open them, as a person would. This changes nothing on TikTok.
+ async function openComments(root,seen,look){
+  if(await look(seen,6000))return true;
+  for(const pick of[()=>D.commentsTab(),()=>D.commentsButton(root),()=>D.commentsTab()]){const b=pick();if(!b)continue;D.press(b);T('opening the comments with',D.text(b).slice(0,30)||b.getAttribute('aria-label')||'the comments icon');if(await look(seen,6000))return true;}
+  return false;
+ }
  async function step(s,c,id){
   await active(id);
   if(!await until(()=>D.scope(),id,15000))throw Error('TikTok did not render this page. Check access and resume.');
@@ -313,7 +334,7 @@
   if(S.pageKey(location.href)!==S.pageKey(s.url))throw Error('TikTok changed targets. Nothing was submitted.');
   if(s.kind==='posts'){
    // Read only the profile/hashtag video grid (never menus or side panels), and on a profile only that profile's own videos.
-   const grid='[data-e2e="user-post-item-list"],[data-e2e="challenge-item-list"]';
+   const grid='[data-e2e="user-post-item-list"],[data-e2e="challenge-item-list"],[data-e2e="explore-item-list"]';
    const read=()=>{const r=D.scope()||root,area=r.querySelector(grid)||r;return [...area.querySelectorAll('a[href]')].map(a=>S.postURL(a.href)).filter(Boolean).filter(u=>!s.username||u.split('/')[3]==='@'+s.username);};
    const empty=()=>{if(!s.username)return null;const t=document.body.innerText||'';return /This account is private|Esta cuenta es privada/i.test(t)?'the account is private':/No content|No videos yet|hasn.t published any videos|has no videos|Sin contenido|Aún no hay vídeos|Aún no hay videos|no ha publicado ningún/i.test(t)?'it has no videos':/Couldn.t find this account|Account not found|this account (?:doesn.t|does not) exist|No se (?:pudo encontrar|ha encontrado) esta cuenta/i.test(t)?'the profile is unavailable':null;};
    const ready=await until(()=>read().length||empty(),id,15000);
@@ -321,17 +342,20 @@
    if(!read().length)T('empty profile:',ready);
    if(!read().length)return {posts:[],note:`Skipped @${s.username}: ${ready}.`};
    T('post links',read().length);
-   const posts=await collect(root,read,c.mode==='hashtag'?c.scanLimit:c.perUser,id);
+   const posts=await collect(root,read,['hashtag','explore'].includes(c.mode)?c.scanLimit:c.perUser,id);
    return {posts,note:'Collected available posts within your scan limit.'};
   }
   if(s.kind==='users'){
    if(s.source==='commenters'){
     // The page can open on "You may like" or with the comments closed: open them, as a person would. This changes nothing on TikTok.
-    const seen=()=>D.commenters(root).length;
-    if(!await until(seen,id,6000)){for(const pick of[()=>D.commentsTab(),()=>D.commentsButton(root),()=>D.commentsTab()]){const b=pick();if(!b)continue;D.press(b);T('opening the comments with',D.text(b).slice(0,30)||b.getAttribute('aria-label')||'the comments icon');if(await until(seen,id,6000))break;}}
+    const seen=()=>D.commenters(root).length;await openComments(root,seen,(fn,ms)=>until(fn,id,ms));
     if(!seen()&&D.commentRows(root).length)throw Error('The comments are open, but Aurora could not read who wrote them. TikTok may have changed its page. Please send the debug report.');
     if(!seen())throw Error('No comments could be read here. The video may have none, or they are switched off. Open the comments on the task page and resume, or skip this video.');
-    return {users:await collect(root,()=>D.commenters(root),c.scanLimit,id),note:'Comment authors only; hidden comments are not accessible.'};
+    // Not the owner of the video, and not yourself: you want their audience.
+    const owner=(S.postURL(location.href)||'').split('/')[3]?.slice(1),me=D.actor(),said=new Map();
+    const read=()=>{for(const x of commentsOf(root))if(x.user!==owner&&x.user!==me){const l=said.get(x.user)||[];if(!l.includes(x.text))l.push(x.text);said.set(x.user,l);}return [...said.keys()];};
+    const all=await collect(root,read,c.scanLimit,id),pick=n=>said.get(n).find(t=>F.says(t,c.words)),users=c.words?.length?all.filter(pick):all;
+    return {users,said:Object.fromEntries(users.map(n=>[n,(c.words?.length?pick(n):said.get(n)[0]).slice(0,140)])),note:c.words?.length?`Read the comments of ${all.length} people; ${users.length} used your words.`:all.length?'Comment authors only; hidden comments are not accessible.':'Only the owner of the video has commented.'};
    }
    let dialog=D.listDialog(s.source);
    if(!dialog){const button=await until(()=>S.listControl(root,s.source),id);if(!button)throw Error(`Could not find the ${s.source} control. Open that list on the task tab and resume.`);button.click();dialog=await until(()=>D.listDialog(s.source),id);}
@@ -345,7 +369,7 @@
   const actor=D.actor();T('signed in',!!actor);
   if(s.kind==='account'){
    const name=S.profileName(location.href)?.toLowerCase();if(name!==s.username)throw Error('Profile changed; refusing to act on a different account.');
-   if(c.exclude.includes(name)||actor===name)return {message:'Skipped: own or excluded profile.'};
+   {const why=out(c,name);if(why)return {message:`Skipped: @${name} is ${why}.`};}if(actor===name)return {message:'Skipped: your own profile.'};
    const hdr=()=>D.profileHeader(D.scope()||root);let header=hdr();
    const ids=()=>[...hdr().querySelectorAll('[data-e2e="user-title"],[data-e2e="user-subtitle"]')].map(e=>e.textContent.trim().replace(/^@/,'').toLowerCase());
    const verified=await until(()=>ids().includes(name)||(hdr()!==document.body&&(hdr().innerText||'').toLowerCase().includes(name)&&ids().length),id,15000);
@@ -355,15 +379,19 @@
    if(c.action==='follow'){
     if(D.button(hdr(),'Following')||D.button(hdr(),'Requested')||D.button(hdr(),'Friends'))return {message:'Skipped: already following or requested.'};
     const button=D.button(hdr(),'Follow')||D.button(hdr(),'Follow back');if(!button)throw Error('Follow control unavailable.');
-    if(c.dry)return {preview:true,message:`Preview: follow @${name}. No change made.`,items:[{act:'follow',user:name,url:`https://www.tiktok.com/@${name}`}]};
+    const no=await unwanted(c,name,id);if(no)return {message:`Skipped @${name}: ${no}.`};
+    if(c.dry){
+     const secret=F.profile(name,D.scope()||root,emptyWhy({username:name})).priv===true?' (private account: this sends a request)':'',line='@'+name+(s.said?', who wrote “'+s.said+'”':'')+secret;
+     return {preview:true,message:`Preview: follow ${line}. No change made.`,items:[{act:'follow',user:name,url:`https://www.tiktok.com/@${name}`,...(s.said||secret?{text:line}:{})}]};
+    }
     if(!actor)throw Error('Cannot identify the signed-in account. Refresh TikTok.');
-    return perform(`${actor}:follow:${name}:${id}`,id,()=>button.click(),()=>D.button(hdr(),'Following')||D.button(hdr(),'Requested')||D.button(hdr(),'Friends'),`Followed/requested @${name}.`);
+    return perform(`${actor}:follow:${name}:${id}`,id,()=>button.click(),()=>D.button(hdr(),'Following')||D.button(hdr(),'Requested')||D.button(hdr(),'Friends'),`Followed/requested @${name}.`,{user:name,url:`https://www.tiktok.com/@${name}`});
    }
    if(c.action!=='unfollow'||c.mode!=='users')throw Error('Unfollow requires an explicit username list.');
    const following=D.button(hdr(),'Following')||D.button(hdr(),'Friends');if(!following)return {message:'Skipped: not currently following.'};
    if(c.dry)return {preview:true,message:`Preview: unfollow @${name}. No change made.`,items:[{act:'unfollow',user:name,url:`https://www.tiktok.com/@${name}`}]};
    if(!actor)throw Error('Cannot identify the signed-in account. Refresh TikTok.');
-   return perform(`${actor}:unfollow:${name}:${id}`,id,async()=>{following.click();const next=await until(()=>D.button(hdr(),'Follow')||D.button(hdr(),'Follow back')||[...document.querySelectorAll('[role="dialog"]')].map(d=>D.button(d,'Unfollow')).find(Boolean),id);if(!next)throw Error('Unfollow outcome is uncertain. Check TikTok manually.');if(D.text(next)==='Unfollow'){await active(id);next.click();}},()=>D.button(hdr(),'Follow')||D.button(hdr(),'Follow back'),`Unfollowed @${name}.`);
+   return perform(`${actor}:unfollow:${name}:${id}`,id,async()=>{following.click();const next=await until(()=>D.button(hdr(),'Follow')||D.button(hdr(),'Follow back')||[...document.querySelectorAll('[role="dialog"]')].map(d=>D.button(d,'Unfollow')).find(Boolean),id);if(!next)throw Error('Unfollow outcome is uncertain. Check TikTok manually.');if(D.text(next)==='Unfollow'){await active(id);next.click();}},()=>D.button(hdr(),'Follow')||D.button(hdr(),'Follow back'),`Unfollowed @${name}.`,{user:name,url:`https://www.tiktok.com/@${name}`});
   }
   if(s.kind==='listfollow')return listFollow(s,c,id,actor);
   if(s.kind==='walk')return walk(s,c,id,actor);
@@ -416,5 +444,30 @@
   return{rows};
  }
  chrome.runtime.onMessage.addListener((m,s,reply)=>{if(m.action!=='health'||s.id!==chrome.runtime.id||s.tab)return;health(m.page).then(reply,e=>reply({error:e.message}));return true;});
+ // ===== Reply helper and video report: read the person's own pages. Apart from opening the comments, nothing is pressed. =====
+ async function readOwn(m){
+  const look=async(fn,ms)=>{for(let t=0;t<ms;t+=400){blocked();const v=fn();if(v)return v;await wait(400);}return null;};blocked(true);
+  if(m.what==='me'){const me=await look(()=>D.actor(),12000);if(!me)throw Error('Cannot identify the signed-in account. Sign in to TikTok and try again.');return{me};}
+  if(!await look(()=>S.pageKey(location.href)===S.pageKey(m.url),10000))throw Error('TikTok opened a different page. Try again.');
+  if(m.what==='grid'){
+   const s={username:m.me},read=()=>tilesOf(s);await look(()=>read().length||emptyWhy(s),15000);const got=new Map();let stale=0;
+   for(let i=0;i<25&&got.size<m.max&&stale<3;i++){
+    const before=got.size;for(const a of read()){const url=S.postURL(a.href),v=F.count((a.querySelector('[data-e2e="video-views"]')||a.querySelector('strong'))?.textContent);if(!got.has(url)||got.get(url)===null)got.set(url,v);}
+    stale=got.size===before?stale+1:0;if(got.size>=m.max)break;window.scrollBy(0,innerHeight);await wait(700);blocked();
+   }
+   return{videos:[...got].slice(0,m.max).map(([url,views])=>({url,views,time:F.time(url)}))};
+  }
+  if(m.what==='video'){
+   await look(()=>{const r=videoRoot();return r&&D.author(r);},12000);const root=videoRoot()||document.body,f=F.video(m.url),near=q=>F.count([...root.querySelectorAll(q)].find(D.visible)?.textContent),cap=D.caption(root);
+   const v={url:m.url,time:F.time(m.url),views:f.views,likes:f.likes??near('[data-e2e="like-count"],[data-e2e="browse-like-count"]'),comments:f.comments??near('[data-e2e="comment-count"],[data-e2e="browse-comment-count"]'),shares:f.shares??near('[data-e2e="share-count"]'),text:(f.text||String(cap?.innerText||'')).replace(/\s+/g,' ').trim().slice(0,150)};
+   if(!m.max||v.comments===0)return{video:v,list:[]};
+   const all=D.scope()||document.body,rows=()=>commentsOf(all),got=new Map(),add=()=>{for(const x of rows())if(x.user!==m.me&&x.text)got.set(x.user+' '+x.text,x);};
+   const open=await openComments(all,()=>rows().length,(fn,ms)=>look(fn,Math.min(ms,4000)));
+   for(let i=0,stale=0;open&&i<6&&got.size<m.max&&stale<2;i++){const b=got.size;add();stale=got.size===b?stale+1:0;const box=D.scrollContainer(all);if(box)box.scrollTop+=Math.max(300,box.clientHeight*.8);await wait(700);blocked();}
+   return{video:v,list:[...got.values()].slice(0,m.max),unread:!open&&v.comments!==0};
+  }
+  throw Error('Unknown request.');
+ }
+ chrome.runtime.onMessage.addListener((m,s,reply)=>{if(m.action!=='readOwn'||s.id!==chrome.runtime.id||s.tab)return;readOwn(m).then(reply,e=>reply({error:e.message}));return true;});
 })();
 

@@ -1,9 +1,9 @@
 {
   "name": "aurora-tiktok-studio",
-  "version": "1.3.2",
+  "version": "1.4.0",
   "private": true,
   "scripts": {
-    "test": "node tests/planning.test.cjs && node tests/worker.test.cjs && node tests/report.test.cjs && node tests/license.test.cjs && node tests/support_links.test.cjs",
+    "test": "node tests/planning.test.cjs && node tests/facts.test.cjs && node tests/worker.test.cjs && node tests/report.test.cjs && node tests/license.test.cjs && node tests/support_links.test.cjs",
     "test:ui": "node tests/ui.test.cjs",
     "test:browser": "python tests/browser_smoke.py",
     "test:walk": "node tests/walk.test.cjs",
@@ -11,6 +11,7 @@
     "test:popup": "node tests/popup.test.cjs",
     "test:today": "node tests/today.test.cjs",
     "test:tester": "node tests/tester_build.test.cjs",
+    "test:new": "node tests/newparts.test.cjs",
     "test:live": "node tests/live.test.cjs",
     "package": "node scripts/package.cjs",
     "package:tester": "node scripts/package.cjs --tester",

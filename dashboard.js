@@ -1,5 +1,5 @@
-const $=id=>document.getElementById(id); const fields=['action','comment','commentMany','scanLimit','mode','target','perUser','limit','delay','maxAge','dailyCap','exclude','dry','videos'];
-const hints={users:'Separate usernames with commas or new lines.',followers:'One username. Loads available accounts from the follower dialog up to the discovery limit.',following:'One username. Loads available accounts from the following dialog up to the discovery limit.',commenters:'Paste a TikTok video or photo URL. Discovers currently rendered commenters.',explore:'Works down TikTok’s Explore page: opens the first video and moves to the next one. No target needed. (The personal For You page is not used because it cannot be read safely.)',hashtag:'Enter one #hashtag, its TikTok /tag/ URL, or a TikTok discover page link.',posts:'Paste TikTok video or photo URLs, separated by commas or new lines.'};
+const $=id=>document.getElementById(id); const fields=['action','comment','commentMany','scanLimit','mode','target','perUser','limit','delay','maxAge','dailyCap','exclude','dry','videos','words','skipPrivate','skipNoPhoto','skipNoVideos','maxFollowers'];
+const hints={users:'Separate usernames with commas or new lines.',followers:'One username. Loads available accounts from the follower dialog up to the discovery limit.',following:'One username. Loads available accounts from the following dialog up to the discovery limit.',commenters:'Paste a TikTok video or photo URL. Reads who commented, without the owner of the video.',explore:'Works down TikTok’s Explore page: opens the first video and moves to the next one. No target needed. (The personal For You page is not used because it cannot be read safely.)',hashtag:'Enter one #hashtag, its TikTok /tag/ URL, or a TikTok discover page link.',posts:'Paste TikTok video or photo URLs, separated by commas or new lines.'};
 function settings(){return Object.fromEntries(fields.map(k=>[k,$(k).type==='checkbox'?$(k).checked:$(k).value]));}
 let licenseOk=true,jobActive=false;const canRun=()=>licenseOk||$('dry').checked,refreshStart=()=>{$('start').disabled=jobActive||!canRun();};
 function notice(s){$('notice').textContent=s;}
@@ -23,6 +23,7 @@ function updateForm(){
  if($('locLink'))$('locLink').hidden=unfollow||mode!=='location';
  document.querySelector('label[for="target"]').textContent=unfollow?'Usernames to unfollow':'Target';
  document.querySelector('label[for="perUser"]').textContent=action==='comment'?'Videos to comment on per profile':'Videos to like per profile';
+ $('wordsRow').hidden=unfollow||mode!=='commenters';for(const k of ['skipPrivate','skipNoPhoto','skipNoVideos'])$(k).closest('label').hidden=unfollow;$('maxFollowers').parentElement.hidden=$('filterHint').hidden=unfollow;
  paintMode();
  {const ex=!unfollow&&mode==='explore';$('target').hidden=ex;document.querySelector('label[for="target"]').hidden=ex;$('target').required=!ex;}
  $('target').placeholder=({hashtag:'#travel, a hashtag URL or a discover link',posts:'Video URLs',commenters:'A video URL'})[mode]||'@username, one or more usernames';
@@ -123,7 +124,7 @@ function paintSummary(){
  const tag=document.createElement('b');tag.textContent=dry?'PREVIEW':'LIVE';
  el.append(tag,' · '+ACTION_NAMES[action]+' '+(n?n+' target'+(n===1?'':'s'):'—  add a target to begin')+(n&&perTarget&&!discover?' · up to '+perUser+' each':'')+(n&&discover?' · up to '+limit+' actions':'')+' · every ~'+delay+'s'+(eta?' · '+eta:''));
  $('paceSum').textContent=(perTarget&&!discover?perUser+' per target · ':'')+'limit '+limit+' · every '+delay+'s · cap '+(cap>0?cap:'off');
- const ex=$('exclude').value.split(/[,\n]+/).map(s=>s.trim()).filter(Boolean).length;$('advSum').textContent=ex?'excluding '+ex:'none set';
+ const ex=$('exclude').value.split(/[,\n]+/).map(s=>s.trim()).filter(Boolean).length;{const on=['skipPrivate','skipNoPhoto','skipNoVideos'].filter(k=>$(k).checked).length+(Number($('maxFollowers').value)>0)+(Number($('maxAge').value)>0);$('advSum').textContent=[on?on+' filter'+(on===1?'':'s'):'',ex?'excluding '+ex:''].filter(Boolean).join(' · ')||'none set';}
 }
 {const base=updateForm;updateForm=function(){base();paintSummary();};}
 {const base=paintMode;paintMode=function(){base();paintSummary();};}

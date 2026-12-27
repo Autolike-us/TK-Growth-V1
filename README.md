@@ -21,11 +21,19 @@ Adapted from the current `main` branch of Autolike-us/IG-Growth-V1 (Aurora 2.0.0
 - **Direct post links**: full `https://www.tiktok.com/@username/video/123456789` or `.../photo/123456789` URLs. Short share links are not accepted; open them in TikTok and copy the full video address.
 - **Hashtag**: `#travel`, `travel`, or `https://www.tiktok.com/tag/travel`.
 - **Followers/following**: one profile; reads an available rendered list. TikTok may hide or restrict these lists.
-- **Commenters**: one full video URL; collects authors of visible comment rows.
+- **Commenters**: one full video URL; collects authors of visible comment rows, without the owner of the video. Optional words keep only the people who used one of them.
+
+## Filters, never touch, reports
+
+- **Advanced**: skip private accounts, accounts without a photo or videos, accounts above a number of followers, and videos older than a number of days. Account filters open each profile, so following from a list takes longer. They do not apply to the authors of videos that are liked or commented on from a hashtag, Explore or direct links. A value that cannot be read counts as a reason to skip.
+- **Never touch**: friends, customers and competitors that every task leaves alone.
+- **Activity history**: every real action since 1.4.0 with date, account, comment and result, as a table and a CSV file.
+- **Reply helper**: reads comments on your own newest videos and suggests answers from simple rules and your own saved answers. No AI, nothing is sent, and it cannot see whether you already answered.
+- **My videos**: up to 60 of your videos by views; the 10 with the most views are opened for likes, comments and shares.
 
 Discovery is bounded to your selected limit, at most 20 scroll attempts, and stops after three scans without new results. Profiles/video lists may expose fewer items. No hidden data or private API is used. Exclusions, action limits, at least 30 seconds between steps, settings, theme switching, pause/resume/stop, local history, and CSV history export are included.
 
-TikTok does not share Instagram's place feeds or liker-list interface, so those sources are omitted. Post-age and skip-video filters are unavailable in this version. No DMs, scheduling, or guaranteed follower growth is included.
+TikTok does not share Instagram's place feeds or liker-list interface, so those sources are omitted. No DMs, scheduling, or guaranteed follower growth is included.
 
 ## Alerts when a task stops
 
@@ -37,7 +45,7 @@ Preview resets on when the studio opens or the action changes. Errors and detect
 
 Live actions require the extension to identify the signed-in account and target. Unsupported layouts or unreadable controls fail closed. Use English and check a one-target preview first; selectors may need updates for TikTok experiments or changes. Comment receipts acknowledge the rendered interface, not guaranteed final server delivery.
 
-This build is checked by 54 unit tests (`npm test`) and 76 isolated-Chromium browser fixtures (`npm run test:browser`, set `CHROMIUM_PATH` if Chromium is not found), and the same checks run on GitHub for every push. No live account actions were submitted by the tests. End-to-end operation as an installed extension on the live TikTok website remains your own check: start with Preview and a limit of 1. The browser fixtures simulate TikTok layouts and Chrome extension APIs; they do not prove compatibility with every live layout.
+This build is checked by unit tests (`npm test`) and isolated-Chromium browser fixtures (`npm run test:browser`, set `CHROMIUM_PATH` if Chromium is not found). No live account actions were submitted by the tests. End-to-end operation as an installed extension on the live TikTok website remains your own check: start with Preview and a limit of 1. The browser fixtures simulate TikTok layouts and Chrome extension APIs; they do not prove compatibility with every live layout.
 
 ## Pacing, caps and limits
 

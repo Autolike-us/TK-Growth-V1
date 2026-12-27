@@ -17,7 +17,7 @@ const dosTime=0,dosDate=((2026-1980)<<9)|(1<<5)|1;
 const DEV=process.argv.includes('--dev');
 for(const f of files){
   let data=fs.readFileSync(path.join(root,f));if(DEV&&f==='license-config.js')data=Buffer.from(data.toString('utf8').replace(/"enforce":\s*true/,'"enforce": false'));
-  if(TESTER&&f==='manifest.json'){const m=JSON.parse(data);m.name+=' TEST';m.content_scripts[0].js.push('tester/tester.js');data=Buffer.from(JSON.stringify(m,null,2));}
+  if(TESTER&&f==='manifest.json'){const m=JSON.parse(data);m.name+=' TEST';m.content_scripts[0].js.push('replies.js','tester/tester.js');data=Buffer.from(JSON.stringify(m,null,2));}
   const comp=zlib.deflateRawSync(data,{level:9}),nameBuf=Buffer.from(f),crc=crc32(data);
   const lh=Buffer.alloc(30);lh.writeUInt32LE(0x04034b50,0);lh.writeUInt16LE(20,4);lh.writeUInt16LE(0x0800,6);lh.writeUInt16LE(8,8);lh.writeUInt16LE(dosTime,10);lh.writeUInt16LE(dosDate,12);lh.writeUInt32LE(crc,14);lh.writeUInt32LE(comp.length,18);lh.writeUInt32LE(data.length,22);lh.writeUInt16LE(nameBuf.length,26);
   parts.push(lh,nameBuf,comp);

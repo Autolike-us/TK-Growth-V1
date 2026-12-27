@@ -18,7 +18,7 @@ const site=u=>{const p=new URL(u).pathname;let m;if(p==='/')return doc('');
  if(p.startsWith('/tag/'))return doc(grid([['one.a','111'],['two.b','222'],['shop.c','333'],['four.d','444'],['five.e','555']]))+viewer;
  const who=p.slice(2);return doc(`<div data-e2e="user-page"><h1 data-e2e="user-title">${who}</h1><button>${who.includes('followed')?'Following':'Follow'}</button><div><strong data-e2e="followers-count">3</strong><span data-e2e="followers" id="fc">Followers</span></div></div>${grid([[who,'111'],[who,'222'],[who,'444'],[who,'555']])}`)+viewer;};
 // Independent parts, each with its own browser, run side by side; the zip is built once before they start.
-const PARTS=['like','comment','follow','hashtag','followers','commenters','direct','lang','dashboard','health'],part=process.argv[2];
+const PARTS=['like','comment','follow','hashtag','followers','commenters','direct','lang','dashboard','health','filters','own'],part=process.argv[2];
 if(!part){execFileSync('node',[path.join(ROOT,'scripts/package.cjs'),'--tester']);
  Promise.all(PARTS.map(n=>new Promise(done=>{let out='';const t0=Date.now(),c=spawn(process.execPath,[__filename,n],{env:process.env});c.stdout.on('data',d=>out+=d);c.stderr.on('data',d=>out+=d);c.on('close',code=>{console.log('== '+n+' '+Math.round((Date.now()-t0)/1000)+'s\n'+out);done(code);});}))).then(c=>process.exit(c.some(x=>x!==0)?1:0));
 }else (async()=>{
@@ -47,7 +47,7 @@ if(!part){execFileSync('node',[path.join(ROOT,'scripts/package.cjs'),'--tester']
    let {t,r}=await run({action:'like',mode:'posts',target:[U('nasa','900'),U('nasa','901'),U('nasa','902')].join('\n'),limit:3});
    check('direct link: the advert at the side does not make the video an ad, and the caption is found: '+r.split('\n').pop(),/@nasa’s video “Caption of 900” \(900\)/.test(r));
    check('direct link: a liked video is skipped although the suggested one is not liked, and a real ad is left out',/already liked/.test(r)&&/this is an ad/.test(r)&&/1 previewed, 2 skipped/.test(t));
-   ({t,r}=await run({action:'follow',mode:'commenters',target:U('nasa','900'),scanLimit:5,limit:2}));check('commenters: the Comments tab is opened first',/2 previewed/.test(t)&&/follow @gus.seven/.test(r)&&/follow @hal.eight/.test(r)&&!/some.mention|reply.er/.test(r));}
+   ({t,r}=await run({action:'follow',mode:'commenters',target:U('nasa','900'),scanLimit:5,limit:2}));check('commenters: the Comments tab is opened first',/2 previewed/.test(t)&&/follow @gus.seven/.test(r)&&/follow @hal.eight/.test(r)&&!/follow @(some.mention|reply.er)/.test(r));}
   if(part==='lang'){const r=await pg.evaluate(()=>1);await pg.goto('https://www.tiktok.com/@nasa.es/video/900');await el('startTask').waitFor();const {t}=await run({action:'follow',mode:'commenters',target:'https://www.tiktok.com/@nasa.es/video/900',scanLimit:5,limit:2});check('commenters in Spanish: the Comentarios tab is opened',r===1&&/2 previewed/.test(t));
    await ctx.unroute('https://www.tiktok.com/**');await ctx.route('https://www.tiktok.com/**',r=>{const u=r.request().url();return r.fulfill({contentType:'text/html; charset=utf-8',body:/\/video\//.test(u)?direct('nasa','900'):site(u).replace('</body>','<script>setTimeout(()=>{document.documentElement.lang="es-419";const b=[...document.querySelectorAll("button")].find(b=>b.textContent==="Follow");if(b)b.textContent="Seguir";},1200)</script></body>')});});
    await el('health').click();const h=await until(/CHECK TIKTOK: DONE/);check('Check TikTok sees that TikTok is in Spanish, and finds the caption',/OK · Language · Spanish/.test(h)&&/OK · Caption/.test(h)&&!/PROBLEM/.test(h));}
@@ -63,6 +63,10 @@ if(!part){execFileSync('node',[path.join(ROOT,'scripts/package.cjs'),'--tester']
    await d.click('#guideTab');check('dashboard: Start here is there in English and Spanish',/Leave Slow start on/.test(await d.innerText('#guide')));await d.click('#guideLang');check('…in Spanish',/inicio lento/.test(await d.innerText('#guide')));await d.click('#studioTab');
    const r=await d.evaluate(()=>chrome.runtime.sendMessage({action:'start',config:{action:'follow',mode:'users',target:'nasa',perUser:1,limit:1,scanLimit:1,delay:5,maxAge:0,dailyCap:0,dry:false}}));check('a live task from the dashboard is refused in the test build',r.ok===false&&/preview only/.test(r.error));
    check('nothing was attempted',await d.evaluate(async()=>!Object.keys((await chrome.storage.local.get('receipts')).receipts||{}).length));}
+  if(part==='filters'){await el('skipPrivate').check();const {t,r}=await run({action:'follow',mode:'commenters',target:'https://www.tiktok.com/@nasa/video/111',scanLimit:5,limit:5,words:'hi',never:'@hal.eight'});
+   check('panel: comment words, never touch and the private filter work together: '+r,/hal.eight/.test(r)===false&&/@gus.seven: could not see whether the account is private|follow @gus.seven, who wrote “hi”/.test(r));}
+  if(part==='own'){await el('replies').click();let t=await until(/REPLY HELPER: DONE/);check('panel: Reply helper answers',/new comments? on/.test(t)&&/→/.test(await el('results').innerText()));
+   await el('videos').click();t=await until(/MY VIDEOS: DONE/);check('panel: my videos are listed',/4 videos read/.test(t)&&/1\. .*views/.test(await el('results').innerText()));check('nothing was pressed',await pg.evaluate(()=>!window.pressed));}
   if(process.env.SHOW)console.log(await el('results').innerText());console.log(passed+' tester-build checks passed');
  }finally{await ctx.close();fs.rmSync(tmp,{recursive:true,force:true});}
 })().catch(e=>{console.error(e);process.exit(1);});
