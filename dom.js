@@ -42,8 +42,20 @@ globalThis.AuroraDOM={
  },
  // The button that shows the comments when the side panel is on "You may like". Never the one in the notifications.
  commentsTab(){return [...document.querySelectorAll('button,[role="button"],[role="tab"],[class*="Tab" i] div,[class*="Tab" i] span,[class*="Tab" i] p')].find(e=>this.visible(e)&&/^(comments?|comentarios?)(\s*\(?[\d.,]+\s*[KM]?\)?)?$/i.test(e.textContent.trim())&&e.getAttribute('aria-selected')!=='true'&&!e.closest('[data-e2e="comments"],[data-e2e*="inbox"],[data-e2e*="notification"],nav,aside,[data-e2e="comment-item"]'))||null;},
- commentRows(root){return !root?[]:[...root.querySelectorAll('[data-e2e="comment-item"],[data-e2e="comment-level-1"]')].filter(this.visible);},
- commenters(root){return [...new Set(this.commentRows(root).map(row=>this.names(row)[0]).filter(Boolean))];},
+ // One comment with its writer. On TikTok "comment-level-1" is only the text; the name stands next to it, so take the smallest box that holds both.
+ commentRows(root){
+  if(!root)return [];
+  const NAME='[data-e2e^="comment-username"]',texts='[data-e2e="comment-level-1"],[data-e2e="comment-level-2"]';
+  const row=e=>{if(e.matches('[data-e2e="comment-item"]')||e.querySelector(NAME))return e;for(let p=e.parentElement,n=0;p&&p!==root.parentElement&&n<10;n++,p=p.parentElement){if(p.querySelectorAll(texts).length>1)break;if(p.querySelector(NAME))return p;}return e;};
+  return [...new Set([...root.querySelectorAll('[data-e2e="comment-item"],[data-e2e="comment-level-1"]')].filter(this.visible).map(row))];
+ },
+ // Who wrote it: the name's own link, never somebody mentioned in the text.
+ commentAuthor(row){
+  const e=row.querySelector('[data-e2e^="comment-username"]'),a=e&&(e.closest('a[href]')||e.querySelector('a[href]'));
+  if(e)return a?AuroraSelectors.profileName(a.href)?.toLowerCase()||null:null;
+  return row.matches('[data-e2e="comment-level-1"]')?null:this.names(row)[0]||null;
+ },
+ commenters(root){return [...new Set(this.commentRows(root).map(row=>this.commentAuthor(row)).filter(Boolean))];},
  listDialog(source){
   const known=[...document.querySelectorAll('[role="dialog"],[data-e2e="follow-info-popup"],[class*="DivModalContainer"]')].filter(this.visible).find(e=>new RegExp(`\\b${this.W.list(source)}\\b`,'i').test(e.getAttribute('aria-label')||e.textContent||''));
   if(known)return known;

@@ -1,4 +1,4 @@
-You are testing my Chrome extension, Aurora TikTok Studio 1.3.1 TEST, on my real TikTok account. This build is preview only.
+You are testing my Chrome extension, Aurora TikTok Studio 1.3.2 TEST, on my real TikTok account. This build is preview only.
 
 RULES
 - Never like, follow, unfollow, comment, message, save or share, and never press TikTok's own buttons for these.
@@ -15,15 +15,10 @@ The answers are in the box under STATUS and "B · Results". If you cannot read t
 If STATUS is PAUSED: copy the MESSAGE and the debug report, press Stop, then go to the next check.
 Leave "Look at up to this many videos / accounts" at 10 unless a check says otherwise.
 
-CHECKS (only these 6, this is the last retest)
-1. Panel: does it show version 1.3.1? If not, stop and tell me.
-2. Press "Check TikTok". Wait for "CHECK TIKTOK: DONE" (up to 1 minute) and copy every line. Expect only OK, also for Caption.
-3. Direct links (the most important one): Action "Like videos", From "Direct video links", Target these 3 links, one per line: [LINK OF A NORMAL VIDEO], https://www.tiktok.com/@nasa/video/7722259756647288077, and the link of the video on @[PROFILE] that already has my like. Limit 3. Start. Expect the first two previewed with the right owner and caption, and the third skipped because it is already liked. None of them is an ad.
-4. Commenters: Action "Follow accounts", From "A video’s commenters", Target https://www.tiktok.com/@nasa/video/7722259756647288077, look at up to 5, limit 2. Start. Expect 2 previewed. Do these names stand in the comments of that video?
-
-SPANISH (stop and ask me to set TikTok to Spanish, or do it yourself with TikTok's own language menu if I say "you change it")
-5. Press "Check TikTok" again and copy every line. Expect "Language · Spanish" and only OK.
-6. Do check 4 again in Spanish. Then set TikTok back to English.
+CHECKS (only these 3)
+1. Panel: does it show version 1.3.2? If not, stop and tell me.
+2. Commenters: Action "Follow accounts", From "A video’s commenters", Target https://www.tiktok.com/@nasa/video/7722259756647288077, look at up to 5, limit 2. Start. Expect 2 previewed, or skipped with a reason. Do these names stand in the comments of that video as the writers of a comment?
+3. Set TikTok to Spanish with its own language menu, do check 2 again, then set TikTok back to English.
 
 REPORT
 One line for each check: number, PASS / FAIL / NOT DONE, and the final MESSAGE word for word.

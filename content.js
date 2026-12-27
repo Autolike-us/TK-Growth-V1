@@ -137,7 +137,7 @@
    const {receipts={}}=await chrome.storage.local.get('receipts');if(receipts[key])return {message:'Skipped: Aurora already attempted a comment on this post. No duplicate sent.'};
    if(D.fieldText(field).trim())throw Error('The comment box already contains text. Clear it manually before resuming.');
    const want=(c.commentMany?await AuroraComments.pick(c,key):c.comment).replace(/\s*[\r\n]+\s*/g,' ').trim();
-   const ownComment=()=>[...D.commentRows(live()),...D.commentRows(document)].some(row=>D.names(row)[0]===actor&&row.textContent.includes(want));
+   const ownComment=()=>[...D.commentRows(live()),...D.commentRows(document)].some(row=>D.commentAuthor(row)===actor&&row.textContent.includes(want));
    if(ownComment())return {message:'Skipped: your comment is already visible.'};
    await active(id);await think(500,1400);
    // Let the video page finish loading and re-rendering before typing; TikTok can close or rebuild the comment panel while it hydrates.
@@ -329,6 +329,7 @@
     // The page can open on "You may like" or with the comments closed: open them, as a person would. This changes nothing on TikTok.
     const seen=()=>D.commenters(root).length;
     if(!await until(seen,id,6000)){for(const pick of[()=>D.commentsTab(),()=>D.commentsButton(root),()=>D.commentsTab()]){const b=pick();if(!b)continue;D.press(b);T('opening the comments with',D.text(b).slice(0,30)||b.getAttribute('aria-label')||'the comments icon');if(await until(seen,id,6000))break;}}
+    if(!seen()&&D.commentRows(root).length)throw Error('The comments are open, but Aurora could not read who wrote them. TikTok may have changed its page. Please send the debug report.');
     if(!seen())throw Error('No comments could be read here. The video may have none, or they are switched off. Open the comments on the task page and resume, or skip this video.');
     return {users:await collect(root,()=>D.commenters(root),c.scanLimit,id),note:'Comment authors only; hidden comments are not accessible.'};
    }

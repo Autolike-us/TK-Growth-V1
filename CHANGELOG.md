@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.2 — Who wrote the comment
+- Commenters are read from the name next to a comment, as TikTok builds its page now. People mentioned in a comment, and replies, are not taken for the writer.
+- The same reading confirms that your own comment was posted.
+
 ## 1.3.1 — Only the video itself
 - A page opened by its link can show buttons of suggested videos too. Aurora now uses only the buttons of the video you asked for.
 - An advert beside the video no longer makes Aurora take the video for an ad.
