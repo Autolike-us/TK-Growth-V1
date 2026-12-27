@@ -123,9 +123,10 @@
    // TikTok shows the comment panel by itself once the page has loaded, so give it time before clicking the (toggle) comments icon.
    {const t0=Date.now();while(document.readyState!=='complete'&&Date.now()-t0<15000){await active(id);await wait(300);}
     for(let k=0;k<10&&!findField();k++){await active(id);await wait(400);}}
-   if(!findField()){for(let tries=0;tries<2&&!findField();tries++){const open=D.commentsButton(live());T('comments button found',!!open);if(!open)break;D.press(open);T('clicked the comments icon, attempt',tries+1);await until(findField,id,6000);}}
    // TikTok's side panel can be showing the "You may like" tab; switch it to Comments like a person would.
-   const showCommentsTab=()=>{const t=[...document.querySelectorAll('[role="tab"],div,span,button,p')].find(e=>D.visible(e)&&!e.children.length&&/^(comments?|comentarios?)$/i.test(e.textContent.trim())&&e.closest('[role="tablist"],[class*="Tab" i]')&&e.getAttribute('aria-selected')!=='true');if(t){D.press(t);T('switched the side panel to Comments');}return !!t;};
+   const showCommentsTab=()=>{const t=D.commentsTab();if(t){D.press(t);T('switched the side panel to Comments');}return !!t;};
+   if(!findField()&&showCommentsTab())await until(findField,id,5000);
+   if(!findField()){for(let tries=0;tries<2&&!findField();tries++){const open=D.commentsButton(live());T('comments button found',!!open);if(!open)break;D.press(open);T('clicked the comments icon, attempt',tries+1);await until(findField,id,6000);}}
    if(!findField()&&showCommentsTab())await until(findField,id,3000);
    T('comment dom',probe());
    const field=findField();T('comment box found',!!field);
@@ -173,7 +174,7 @@
  const nextArrow=()=>{const b=[...document.querySelectorAll('[data-e2e="arrow-right"],button[aria-label="Go to next video"],button[aria-label*="next video" i],[aria-label="Next video" i]')].find(e=>D.visible(e));return b?(b.closest('button,[role="button"]')||b):null;};
  const pressKey=(key,code)=>{const el=document.activeElement&&document.activeElement!==document.body?document.activeElement:document.body;for(const t of ['keydown','keyup'])el.dispatchEvent(new KeyboardEvent(t,{key,code:key,keyCode:code,which:code,bubbles:true,cancelable:true}));};
  // The part of the page that holds the video that is open now (its author, Like and Comment controls).
- const videoRoot=()=>{const likes=D.likeCandidates(document),like=likes.find(e=>D.inView(e))||likes[0];for(let e=like;e&&e!==document.documentElement;e=e.parentElement)if(D.author(e))return e;return D.scope();};
+ const videoRoot=()=>{const likes=D.inOrder(D.likeCandidates(document)),like=D.loadedHere()?likes[0]:likes.find(e=>D.inView(e))||likes[0];for(let e=like;e&&e!==document.documentElement;e=e.parentElement)if(D.author(e))return e;return D.scope();};
  const tilesOf=s=>{const area=document.querySelector('[data-e2e="explore-item-list"],[data-e2e="user-post-item-list"],[data-e2e="challenge-item-list"],[data-e2e="search_top-item-list"]')||document.querySelector('main')||document.body;return [...area.querySelectorAll('a[href]')].filter(a=>S.postURL(a.href)&&D.visible(a)&&(!s.username||S.postURL(a.href).split('/')[3]==='@'+s.username));};
  const emptyWhy=s=>{const t=document.body.innerText||'';return /This account is private|Esta cuenta es privada/i.test(t)?'the account is private':/No content|No videos yet|hasn.t published any videos|has no videos|Sin contenido|Aún no hay vídeos|Aún no hay videos|no ha publicado ningún/i.test(t)?'it has no videos':/Couldn.t find this account|Account not found|this account (?:doesn.t|does not) exist|No se (?:pudo encontrar|ha encontrado) esta cuenta/i.test(t)?'the profile is unavailable':!s.username&&/No results|Couldn.t find|No videos|No se encontraron resultados|Sin resultados/i.test(t)?'no videos were found':null;};
  async function closeVideo(startKey){
@@ -197,7 +198,7 @@
   T('walk',label,'tiles',tilesOf(s).length,'max',max);await progress(id,0,label+': opening the first video…');
   tile.scrollIntoView({block:'center',behavior:'instant'});await think(700,1500);await active(id);tile.click();
   if(!await until(()=>{if(!inVideo())return false;const r=videoRoot();return r&&D.author(r);},id,15000))throw Error('The first video did not open. Check the task tab and resume.');
-  let acted=0,lastSkip='',skippedLiked=0;const about=[],items=[],visited=new Set(),retried=new Set(),seenAuthors=new Set();
+  let acted=0,lastSkip='',skippedLiked=0,passed=0;const about=[],items=[],visited=new Set(),retried=new Set(),seenAuthors=new Set();
   const both=c.action==='followlike',lf={likes:0,follows:0};
   // Follow + like: on each video like it, then follow its author; either half may be skipped (already liked / already following).
   const likeFollow=async root=>{
@@ -231,7 +232,7 @@
     }
     }
     if(r.items)items.push(...r.items);
-    if(r.performed||r.preview){acted++;if(r.about)about.push(name?r.about.replace(/^@\S+’s (video|photo post),? /,''):r.about);}else{lastSkip=String(r.message||'').replace(/^Skipped:\s*/,'');if(/already liked/i.test(lastSkip))skippedLiked++;}
+    if(r.performed||r.preview){acted++;if(r.about)about.push(name?r.about.replace(/^@\S+’s (video|photo post),? /,''):r.about);}else{passed++;lastSkip=String(r.message||'').replace(/^Skipped:\s*/,'');if(/already liked/i.test(lastSkip))skippedLiked++;}
     await progress(id,acted,label+': video '+visited.size+' '+(r.performed?'done ✓':r.preview?'checked':'skipped ('+lastSkip+')')+' · '+acted+'/'+max+(name?' on this profile':''),0,visited.size,max);
     if(acted>=max)break;
     // pace only after a real action; skipped videos move on quickly
@@ -245,11 +246,11 @@
     await think(700,1500);
    }
   }finally{try{await closeVideo(startKey);}catch{}}
-  if(!acted)return {message:`Skipped ${label}: ${lastSkip||'nothing eligible'}.`};
+  if(!acted)return {skipped:passed,message:`Skipped ${label}: ${lastSkip||'nothing eligible'}.`};
   const extra=skippedLiked?` (${skippedLiked} already liked skipped)`:'';
   const where=name?'on @'+name:'from '+label;
-  if(both)return c.dry?{preview:true,count:acted,items,message:`Preview: would like ${lf.likes} and follow ${lf.follows} authors from ${acted} video${acted===1?'':'s'} ${where}. Nothing changed.`}:{performed:true,count:acted,likes:lf.likes,follows:lf.follows,message:`Liked ${lf.likes} video${lf.likes===1?'':'s'} and followed ${lf.follows} author${lf.follows===1?'':'s'} ${where}.`};
-  return c.dry?{preview:true,count:acted,items,message:`Preview: would ${c.action==='comment'?'comment on':c.action==='follow'?'follow the authors of':'like'} ${acted} video${acted===1?'':'s'} ${where}${extra}${about.length?': '+about.slice(0,10).join(', '):''}. Nothing changed.`}:{performed:true,count:acted,message:`${verb[0].toUpperCase()+verb.slice(1)} ${acted} video${acted===1?'':'s'} ${where}${extra}.`};
+  if(both)return c.dry?{preview:true,count:acted,skipped:passed,items,message:`Preview: would like ${lf.likes} and follow ${lf.follows} authors from ${acted} video${acted===1?'':'s'} ${where}. Nothing changed.`}:{performed:true,count:acted,skipped:passed,likes:lf.likes,follows:lf.follows,message:`Liked ${lf.likes} video${lf.likes===1?'':'s'} and followed ${lf.follows} author${lf.follows===1?'':'s'} ${where}.`};
+  return c.dry?{preview:true,count:acted,skipped:passed,items,message:`Preview: would ${c.action==='comment'?'comment on':c.action==='follow'?'follow the authors of':'like'} ${acted} video${acted===1?'':'s'} ${where}${extra}${about.length?': '+about.join(', '):''}. Nothing changed.`}:{performed:true,count:acted,skipped:passed,message:`${verb[0].toUpperCase()+verb.slice(1)} ${acted} video${acted===1?'':'s'} ${where}${extra}.`};
  }
  // Makes sure the open list shows the wanted tab (Following / Followers).
  async function pickListTab(dialog,source){
@@ -303,7 +304,7 @@
   }
   if(!acted)return {message:`Skipped ${label}: nobody to follow in the first ${seen.size} accounts${skipped?` (${skipped} already followed, excluded or yourself)`:''}.`};
   const extra=skipped?` (${skipped} skipped)`:'';
-  return c.dry?{preview:true,count:acted,items,message:`Preview: would follow ${acted} account${acted===1?'':'s'} from the ${label}${extra}: ${items.slice(0,10).map(x=>'@'+x.user).join(', ')}. Nothing changed.`}:{performed:true,count:acted,message:`Followed ${acted} account${acted===1?'':'s'} from the ${label}${extra}.`};
+  return c.dry?{preview:true,count:acted,items,message:`Preview: would follow ${acted} account${acted===1?'':'s'} from the ${label}${extra}: ${items.map(x=>'@'+x.user).join(', ')}. Nothing changed.`}:{performed:true,count:acted,message:`Followed ${acted} account${acted===1?'':'s'} from the ${label}${extra}.`};
  }
  async function step(s,c,id){
   await active(id);
@@ -325,7 +326,10 @@
   }
   if(s.kind==='users'){
    if(s.source==='commenters'){
-    if(!await until(()=>D.commenters(root).length,id))throw Error('No rendered comment authors found. Open/load comments on the task post and resume.');
+    // The page can open on "You may like" or with the comments closed: open them, as a person would. This changes nothing on TikTok.
+    const seen=()=>D.commenters(root).length;
+    if(!await until(seen,id,6000)){for(const pick of[()=>D.commentsTab(),()=>D.commentsButton(root),()=>D.commentsTab()]){const b=pick();if(!b)continue;D.press(b);T('opening the comments with',D.text(b).slice(0,30)||b.getAttribute('aria-label')||'the comments icon');if(await until(seen,id,6000))break;}}
+    if(!seen())throw Error('No comments could be read here. The video may have none, or they are switched off. Open the comments on the task page and resume, or skip this video.');
     return {users:await collect(root,()=>D.commenters(root),c.scanLimit,id),note:'Comment authors only; hidden comments are not accessible.'};
    }
    let dialog=D.listDialog(s.source);
@@ -396,15 +400,16 @@
   const rows=[],add=(name,ok,detail)=>rows.push({name,ok:!!ok,detail:detail||''}),look=async(fn,ms)=>{for(let t=0;t<ms;t+=500){const v=fn();if(v)return v;await wait(500);}return null;};
   try{blocked(true);}catch(e){add('TikTok page',false,e.message);return{rows};}
   if(page==='profile'){
-   const lang=(document.documentElement.lang||'').toLowerCase();add('Language',/^(en|es)/.test(lang),/^es/.test(lang)?'Spanish (new: preview first and read the results)':/^en/.test(lang)?'English':'Set TikTok to English');
    add('Signed-in account',await look(()=>D.actor(),12000));
    const FOLLOW=['Follow','Follow back','Following','Requested','Friends','Edit profile'],hdr=()=>D.profileHeader(D.scope()||document.body),tiles=()=>tilesOf({username:S.profileName(location.href)?.toLowerCase()});
    await look(()=>FOLLOW.some(l=>D.button(hdr(),l))&&tiles().length,15000);
    add('Follow button',FOLLOW.some(l=>D.button(hdr(),l)));add('Followers list button',S.listControl(document,'followers'));add('Videos of a profile',tiles().length);
+   // Read the language last: TikTok first sends an English page and changes its words afterwards.
+   {const l=(document.documentElement.lang||'').toLowerCase(),es=/^es/.test(l)||D.controls(document).some(b=>/^(Seguir|Siguiendo|Para ti|Explorar|Perfil)$/.test(b.textContent.trim())),en=!es&&/^en/.test(l);rows.unshift({name:'Language',ok:es||en,detail:es?'Spanish (new: preview first and read the results)':en?'English':'Set TikTok to English'});}
    return{rows,post:tiles().map(a=>S.postURL(a.href)).find(u=>/\/video\//.test(u||''))||null};
   }
   if(page==='post'){
-   const who=()=>{const r=videoRoot();return r&&D.author(r);};await look(()=>who()&&D.likeButton(videoRoot(),who()),15000);const r=videoRoot()||document.body,name=D.author(r),like=D.likeButton(r,name);
+   const who=()=>{const r=videoRoot();return r&&D.author(r);};await look(()=>who()&&D.likeButton(videoRoot(),who()),15000);await look(()=>!/no caption found/.test(D.postInfo(videoRoot()||document.body,who())),6000);const r=videoRoot()||document.body,name=D.author(r),like=D.likeButton(r,name);
    add('Owner of a video',name);add('Caption',!/no caption found/.test(D.postInfo(r,name)));add('Like button of a video',like);add('Tells liked from not liked',D.likeState(like)!==null);add('Comments',D.commentField(document)||D.commentsButton(r));
   }
   return{rows};

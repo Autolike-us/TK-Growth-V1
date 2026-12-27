@@ -13,13 +13,35 @@ globalThis.AuroraDOM={
    if(name)return name.toLowerCase();
   }
   return null;},
+ // Was this page loaded at the video that is open now? Then its own buttons come first on the page, and any further set belongs to a suggested video.
+ loadedHere(){const id=(AuroraSelectors.postURL(location.href)||'').split('/').pop();return !!id&&(performance.getEntriesByType('navigation')[0]?.name||'').includes(id);},
+ inOrder:list=>[...list].sort((a,b)=>a.compareDocumentPosition(b)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1),
+ // The largest box around one button that holds none of the others: the video it belongs to.
+ unit(e,all){let u=e;while(u.parentElement&&u.parentElement!==document.documentElement&&!all.some(x=>x!==e&&u.parentElement.contains(x)))u=u.parentElement;return u;},
+ // The caption can sit outside the box with the buttons, so look further up, but never take one of several captions by guessing.
+ caption(root){
+  const all=r=>[...r.querySelectorAll('[data-e2e="browse-video-desc"],[data-e2e="video-desc"],[data-e2e="new-desc-span"]')].filter(this.visible);
+  for(let r=root;r;r=r.parentElement){const c=all(r);if(!c.length)continue;if(r===root||c.length===1||c.every(x=>c[0].contains(x)))return c.length>1&&!this.loadedHere()?c.find(x=>this.inView(x))||c[0]:c[0];return this.loadedHere()?c[0]:null;}
+  return null;
+ },
  // "@nasa’s video “Today we…” (7301)": lets a person check which video a preview is about.
  postInfo(root,who){
-  const e=[...root.querySelectorAll('[data-e2e="browse-video-desc"],[data-e2e="video-desc"],[data-e2e="new-desc-span"]')].find(this.visible),said=String(e?.innerText||'').replace(/\s+/g,' ').trim(),url=AuroraSelectors.postURL(location.href)||'',id=url.split('/').pop();
+  const e=this.caption(root),said=String(e?.innerText||e?.textContent||'').replace(/\s+/g,' ').trim(),url=AuroraSelectors.postURL(location.href)||'',id=url.split('/').pop();
   return '@'+(who||this.author(root)||'')+(/\/photo\//.test(url)?'’s photo post':'’s video')+(said?' “'+said.slice(0,70)+(said.length>70?'…':'')+'”':', no caption found')+(id?' ('+id+')':'');
  },
  // An advertisement between the videos: a short "Sponsored" / "Ad" label outside the comments and the caption.
- isAd(root){return [...root.querySelectorAll('[data-e2e*="ad-label"],span,p,div,a')].some(e=>!e.childElementCount&&/^(sponsored|ad|promoted|publicidad|anuncio|patrocinado|contenido promocionado)$/i.test((e.textContent||'').trim())&&this.visible(e)&&!e.closest('[data-e2e*="comment"],[data-e2e*="video-desc"],[class*="Comment"],nav,aside'));},
+ // The page can also show a "Sponsored" box beside the video. That is not the video, so the label must be on the video itself or with its author and caption.
+ isAd(root){const near=this.adArea(root);return [...root.querySelectorAll('[data-e2e*="ad-label"],span,p,div,a')].some(e=>!e.childElementCount&&/^(sponsored|ad|promoted|publicidad|anuncio|patrocinado|contenido promocionado)$/i.test((e.textContent||'').trim())&&this.visible(e)&&near(e)&&!e.closest('[data-e2e*="comment"],[data-e2e*="video-desc"],[class*="Comment"],nav,aside'));},
+ adArea(root){
+  const size=e=>{const r=e.getBoundingClientRect();return r.width*r.height;},shown=[...root.querySelectorAll('video')].filter(e=>this.visible(e)&&size(e)>20000),video=this.loadedHere()?shown[0]:shown.find(e=>this.inView(e))||shown[0];
+  const who=[...root.querySelectorAll('[data-e2e="browse-username"],[data-e2e="video-author-uniqueid"],[data-e2e="browse-user-avatar"],[data-e2e="video-author-avatar"],[data-e2e="video-author-nickname"],[data-e2e="browse-user-name"]')].find(this.visible);
+  if(!video&&!who)return ()=>true;
+  // [element, room to the right, room above and below]: the label stands right behind the author's name, but a caption can be as wide as its column.
+  const boxes=[[video,20,20],[who,160,60],[this.caption(root),20,60]].filter(b=>b[0]).map(([e,x,y])=>({r:e.getBoundingClientRect(),x,y}));
+  return e=>{const r=e.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;return boxes.some(b=>x>b.r.left-20&&x<b.r.right+b.x&&y>b.r.top-b.y&&y<b.r.bottom+b.y);};
+ },
+ // The button that shows the comments when the side panel is on "You may like". Never the one in the notifications.
+ commentsTab(){return [...document.querySelectorAll('button,[role="button"],[role="tab"],[class*="Tab" i] div,[class*="Tab" i] span,[class*="Tab" i] p')].find(e=>this.visible(e)&&/^(comments?|comentarios?)(\s*\(?[\d.,]+\s*[KM]?\)?)?$/i.test(e.textContent.trim())&&e.getAttribute('aria-selected')!=='true'&&!e.closest('[data-e2e="comments"],[data-e2e*="inbox"],[data-e2e*="notification"],nav,aside,[data-e2e="comment-item"]'))||null;},
  commentRows(root){return !root?[]:[...root.querySelectorAll('[data-e2e="comment-item"],[data-e2e="comment-level-1"]')].filter(this.visible);},
  commenters(root){return [...new Set(this.commentRows(root).map(row=>this.names(row)[0]).filter(Boolean))];},
  listDialog(source){
@@ -43,11 +65,15 @@ globalThis.AuroraDOM={
   const notComment=e=>own(e)?!inRow(e):!e.closest('[data-e2e*="comment"],[class*="CommentItem"],[class*="DivComment"]');
   const find=r=>[...new Set([...r.querySelectorAll(q),...heart(r)].filter(this.visible).filter(notComment).map(e=>e.closest('button,[role="button"]')||(e.tagName.toLowerCase()==='svg'?e.parentElement:e)))];let c=find(root);if(!c.length&&root!==document)c=find(document);return c;},
  inView(e){const r=e.getBoundingClientRect();const cy=r.top+r.height/2,cx=r.left+r.width/2;return cy>0&&cy<innerHeight&&cx>0&&cx<innerWidth;},
- likeButton(root,author){let c=this.likeCandidates(root);if(c.length>1)c=c.filter(e=>this.inView(e));
+ likeButton(root,author){const all=this.inOrder(this.likeCandidates(root));let c=all;
+  // Several like buttons: leave out those that belong to a video of somebody else.
+  if(c.length>1&&author)c=c.filter(e=>{const a=this.author(this.unit(e,all));return !a||a===author;});
+  if(all.length>1&&this.loadedHere())return c[0]===all[0]?c[0]:null;
+  if(c.length>1)c=c.filter(e=>this.inView(e));
   if(c.length>1&&author)c=c.filter(e=>{for(let n=e.parentElement,i=0;n&&i<10;n=n.parentElement,i++){const names=this.names(n);if(names.length)return names[0]===author;}return false;});
   return c.length===1?c[0]:null;},
  likeState(button){if(!button)return null;const pressed=button.getAttribute('aria-pressed');if(pressed==='true')return true;if(pressed==='false')return false;const label=button.getAttribute('aria-label')||'';if(/^(Unlike video|Undo like)/i.test(label))return true;if(/^Like video/i.test(label))return false;const paints=[...button.querySelectorAll('svg,path')].map(e=>getComputedStyle(e).fill);if(paints.some(p=>/^rgba?\(25[45], 44, 85(?:, 1)?\)$/.test(p)))return true;if(paints.some(p=>/^rgba?\(22, 24, 35(?:, [\d.]+)?\)$/.test(p)))return false;if(paints.some(p=>/^rgba?\(255, 255, 255(?:, 0?\.9\d*)?\)$/.test(p)))return false;return null;},
- commentsButtons(root){const q='[data-e2e="browse-comment-icon"],[data-e2e="comment-icon"],[aria-label^="Read or add comments"]';const find=r=>r?[...r.querySelectorAll(q)].filter(this.visible).map(e=>e.closest('button,[role="button"]')||e):[];const mid=innerHeight/2,dist=e=>{const r=e.getBoundingClientRect();return Math.abs(r.top+r.height/2-mid);};return [...new Set([...find(root),...find(document)])].sort((a,b)=>dist(a)-dist(b));},
+ commentsButtons(root){const q='[data-e2e="browse-comment-icon"],[data-e2e="comment-icon"],[aria-label^="Read or add comments"]';const find=r=>r?[...r.querySelectorAll(q)].filter(this.visible).map(e=>e.closest('button,[role="button"]')||e):[];const mid=innerHeight/2,dist=e=>{const r=e.getBoundingClientRect();return Math.abs(r.top+r.height/2-mid);};const all=[...new Set([...find(root),...find(document)])];return this.loadedHere()?this.inOrder(all):all.sort((a,b)=>dist(a)-dist(b));},
  press(el){const r=el.getBoundingClientRect(),o={bubbles:true,cancelable:true,view:window,clientX:r.left+r.width/2,clientY:r.top+r.height/2,button:0};for(const t of ['pointerover','mouseover','pointermove','mousemove','pointerdown','mousedown','pointerup','mouseup','click']){const C=t.startsWith('pointer')?PointerEvent:MouseEvent;el.dispatchEvent(new C(t,{...o,pointerId:1,isPrimary:true}));}},
  commentsButton(root){return this.commentsButtons(root)[0]||null;},
  commentField(root){if(!root)return null;const ok=e=>this.visible(e)&&(e.isContentEditable||e.tagName==='TEXTAREA');const hint=e=>/comment|comentario/i.test((e.placeholder||'')+(e.getAttribute('aria-label')||'')+(e.getAttribute('data-e2e')||'')+(e.closest('[data-e2e*="comment"]')?'comment':'')+(e.closest('[class*="CommentInput" i],[class*="comment-input" i]')?'comment':''));const all=[...root.querySelectorAll('textarea,[contenteditable="true"],[contenteditable="plaintext-only"],[role="textbox"],[data-e2e*="comment-input"]')].map(e=>e.isContentEditable||e.tagName==='TEXTAREA'?e:(e.querySelector('[contenteditable="true"],textarea')||e)).filter(ok);return all.find(hint)||null;},

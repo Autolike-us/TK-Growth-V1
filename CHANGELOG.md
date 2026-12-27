@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.1 — Only the video itself
+- A page opened by its link can show buttons of suggested videos too. Aurora now uses only the buttons of the video you asked for.
+- An advert beside the video no longer makes Aurora take the video for an ad.
+- Commenters: Aurora opens the Comments tab when TikTok starts on "You may like", in English and Spanish.
+- The caption is also found when it is not next to the buttons.
+- Check TikTok reads the language after TikTok has finished changing it.
+- A preview names all videos and accounts, and the skipped number counts videos passed over inside a profile.
+
 ## 1.3.0 — Safer to go live
 - **Approve before going live.** After a preview, untick what you do not want, change a comment if needed, and press "Do these". Only those lines are done.
 - **Slow start**, on by default: 10 live actions a day in week 1, then 15, 20 and 25.
