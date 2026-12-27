@@ -24,6 +24,7 @@ function progress(kind,go){const p=el('p','hint'),stop=button('','Stop');stop.hi
  const box=page('replies','💬 \u00a0 Reply helper','Reply helper'),go=button('repliesGo','Find new comments','primary'),count=el('input'),bar=el('div','mbar'),w=el('div'),list=el('div');list.id='replyList';
  count.type='number';count.min=1;count.max=20;count.value=5;count.id='repliesCount';const lab=el('label',null,'How many of my newest videos');lab.htmlFor=count.id;w.append(lab,count);bar.append(w,go);const [p,stop]=progress('replies',go);p.id='repliesNote';
  const mine=el('details','sec'),sum=el('summary');sum.append(el('b',null,'My own answers'),el('small',null,' used first'));mine.append(sum);
+ const edited=new Map(); // answers the person changed: kept when the list is drawn again
  const KEYS={price:'When somebody asks for the price',shipping:'When somebody asks about shipping',where:'When somebody asks where to buy',question:'For other questions',love:'For compliments'},inputs={};
  for(const [k,t] of Object.entries(KEYS)){const l=el('label',null,t),i=el('input');i.id='ans_'+k;i.maxLength=150;l.htmlFor=i.id;inputs[k]=i;mine.append(l,i);i.onchange=async()=>{await set({myAnswers:Object.fromEntries(Object.entries(inputs).map(([x,e])=>[x,e.value.trim()]))});await paint();};}
  box.append(el('p','hint','Reads the comments on your own newest videos and suggests an answer. You copy it, open the video and send it yourself: Aurora never replies for you. It cannot see whether you already answered, so press Done when you have.'),bar,p,stop,mine,list);
@@ -32,7 +33,7 @@ function progress(kind,go){const p=el('p','hint'),stop=button('','Stop');stop.hi
   const {inbox={},myAnswers={}}=await get(['inbox','myAnswers']);for(const [k,i] of Object.entries(inputs))if(document.activeElement!==i)i.value=myAnswers[k]||'';
   const open=Object.entries(inbox).filter(([,x])=>!x.done).sort((a,b)=>b[1].t-a[1].t).slice(0,100);pages.replies.nav.textContent='💬 \u00a0 Reply helper'+(open.length?' ('+open.length+')':'');
   list.replaceChildren(...(open.length?open.map(([id,x])=>{
-   const s=AuroraReplies.suggest(x.text,myAnswers),r=el('div','cmt'),t=el('textarea'),copy=button('','Copy answer'),done=button('','Done'),row=el('div','actions');t.rows=2;t.maxLength=150;t.value=s.text;t.setAttribute('aria-label','Suggested answer to @'+x.user);
+   const s=AuroraReplies.suggest(x.text,myAnswers),r=el('div','cmt'),t=el('textarea'),copy=button('','Copy answer'),done=button('','Done'),row=el('div','actions');t.rows=2;t.maxLength=150;t.value=edited.get(id)??s.text;t.oninput=()=>edited.set(id,t.value);t.setAttribute('aria-label','Suggested answer to @'+x.user);
    const head=el('p');head.append(el('b',null,'@'+x.user),' on “'+(x.video||'your video')+'”');const said=el('p',null,'“'+x.text+'”');
    copy.onclick=async()=>{try{await navigator.clipboard.writeText(t.value);copy.textContent='Copied ✓';}catch{t.select();copy.textContent='Press Ctrl+C';}setTimeout(()=>{copy.textContent='Copy answer';},2500);};
    done.onclick=async()=>{const {inbox={}}=await get('inbox');if(inbox[id]){inbox[id].done=Date.now();await set({inbox});}};
