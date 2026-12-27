@@ -58,7 +58,7 @@ async function paint(){
  const x=await get(['job','history','walk','health']),job=x.job,st=job?.status,c=job?.config||{};
  $('status').textContent=(note?note+'\n':'')+(job?`STATUS: ${st.toUpperCase()}\nTASK: ${c.action} · ${c.mode} · preview\nDONE: ${job.done||0}/${c.limit}   SKIPPED: ${job.skipped||0}   LEFT: ${st==='completed'?0:job.queue?.length||0}\nMESSAGE: ${job.message}`:'Ready. No task has run yet.');
  const h=x.health;if(h&&Date.now()-h.time<36e5&&!(h.time<(job?.startedAt||0)))$('status').textContent=`CHECK TIKTOK: ${h.state==='running'?'RUNNING':'DONE'}\n`+(h.rows||[]).map(r=>(r.ok?'OK · ':'PROBLEM · ')+r.name+(r.detail?' · '+r.detail:'')).join('\n')+'\n\n'+$('status').textContent;
- if(job?.items?.length&&st==='completed')$('status').textContent+='\nLIST TO APPROVE: '+job.items.length+' lines';
+ if(job?.items?.length&&st==='completed')$('status').textContent+='\nLIST TO APPROVE: '+job.items.length+(job.items.length===1?' line':' lines');
  $('pause').disabled=st!=='running';$('resume').disabled=$('skip').disabled=st!=='paused';$('stop').disabled=!['running','paused'].includes(st);
  if(job){const since=(x.history||[]).filter(h=>h.time>=(job.startedAt||0)).slice(-25);$('results').textContent=since.map((h,n)=>`${n+1}. ${h.message}`).join('\n')+(st==='running'&&x.walk?.id===job.id?'\nNOW: '+x.walk.text:'')||'Working…';}
 }
