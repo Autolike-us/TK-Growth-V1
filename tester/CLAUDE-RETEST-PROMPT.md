@@ -18,7 +18,7 @@ Leave "Look at up to this many videos / accounts" at 10 unless a check says othe
 CHECKS (only these 6, this is the last retest)
 1. Panel: does it show version 1.3.1? If not, stop and tell me.
 2. Press "Check TikTok". Wait for "CHECK TIKTOK: DONE" (up to 1 minute) and copy every line. Expect only OK, also for Caption.
-3. Direct links (the most important one): Action "Like videos", From "Video links", Target these 3 links, one per line: [LINK OF A NORMAL VIDEO], https://www.tiktok.com/@nasa/video/7722259756647288077, and the link of the video on @[PROFILE] that already has my like. Limit 3. Start. Expect the first two previewed with the right owner and caption, and the third skipped because it is already liked. None of them is an ad.
+3. Direct links (the most important one): Action "Like videos", From "Direct video links", Target these 3 links, one per line: [LINK OF A NORMAL VIDEO], https://www.tiktok.com/@nasa/video/7722259756647288077, and the link of the video on @[PROFILE] that already has my like. Limit 3. Start. Expect the first two previewed with the right owner and caption, and the third skipped because it is already liked. None of them is an ad.
 4. Commenters: Action "Follow accounts", From "A video’s commenters", Target https://www.tiktok.com/@nasa/video/7722259756647288077, look at up to 5, limit 2. Start. Expect 2 previewed. Do these names stand in the comments of that video?
 
 SPANISH (stop and ask me to set TikTok to Spanish, or do it yourself with TikTok's own language menu if I say "you change it")
