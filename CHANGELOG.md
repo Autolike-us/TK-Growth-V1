@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.0 — Safer to go live
+- **Approve before going live.** After a preview, untick what you do not want, change a comment if needed, and press "Do these". Only those lines are done.
+- **Slow start**, on by default: 10 live actions a day in week 1, then 15, 20 and 25.
+- **Full stop on a warning.** A captcha, a security check or "try again later" now ends the task and keeps live tasks off for 24 hours. Aurora no longer goes on by itself after a captcha.
+- **Check TikTok** in the menu shows which parts of TikTok Aurora still recognises.
+- **Start here** guide in English and Spanish, and a notice about the risk to your account before the first live task.
+- **TikTok in Spanish** (new): Aurora knows the Spanish button names. Preview first and read the results.
+- Fixed: actions done in a profile run that broke off half-way were missing from the daily count.
+- Previews name each video: whose it is, how its caption starts and its number, and which comment goes on it.
+- One more look right before the Like click: if the video already has your like, nothing is pressed.
+- Ads between the videos are left out.
+- The daily limit is on by default (30; 0 = off).
+
 ## 1.2.3 — Move or hide the Aurora button
 - **Move it**: drag the floating Aurora button to any corner of the page. Aurora remembers the spot, and the panel opens up or down so it never goes off screen. Double-click the button to put it back.
 - **Hide it**: a small × next to the button hides it. Turn it back on with the checkbox "Show the Aurora button on pages" in the toolbar popup. If a task pauses and needs you, the button still appears so you do not miss it.

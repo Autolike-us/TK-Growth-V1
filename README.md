@@ -6,7 +6,7 @@ Adapted from the current `main` branch of Autolike-us/IG-Growth-V1 (Aurora 2.0.0
 
 1. Download this repository using **Code → Download ZIP**, then extract it (or clone it).
 2. Open `chrome://extensions`, enable **Developer mode**, select **Load unpacked**, and choose the extracted repository folder containing `manifest.json` (usually `TK-Growth-V1-main`).
-3. Open https://www.tiktok.com/, sign in normally, and use TikTok in English.
+3. Open https://www.tiktok.com/, sign in normally, and use TikTok in English (Spanish is new: preview first and read the results).
 4. Click the extension toolbar icon for the popup, or the floating Aurora button on TikTok and **Open full studio**.
 5. Start with **Preview only** and an action limit of **1**. Check the target and result in the dedicated task tab. Preview does not like, follow, unfollow, or type/post comments.
 6. When ready, uncheck Preview only and review the live-action confirmation. Keep the dedicated tab open while a task runs.
@@ -47,9 +47,17 @@ This build is checked by 54 unit tests (`npm test`) and 76 isolated-Chromium bro
 - **Videos and photo posts** are both processed. Photo layouts can differ from videos: if a photo post has no Like control Aurora skips it with a clear message instead of stopping (use **Check page** if that repeats).
 - History keeps the most recent 5,000 entries (use **Clear history** to empty it). Old like/follow receipts are dropped after 90 days; comment receipts are kept so a comment is never sent twice.
 
-## Captcha and verification
+## Warnings, captchas and security checks
 
-If a captcha appears, Aurora pauses, brings the task tab to the front, shows a desktop notification and waits for you. **Solve the captcha in that tab**: Aurora notices it is gone and continues by itself (you can also press **Resume**). Identity checks ("Confirm it's you") and "slow down / try again later" warnings pause the task too, but those do not continue automatically: handle them, wait a while if asked, then press **Resume**.
+If TikTok shows a captcha, asks you to verify it is you, or says "try again later", Aurora **stops** the task, shows you the tab and keeps live tasks off for 24 hours. Preview still works. Solve or read the message yourself. If all is well, press **I checked TikTok, allow live tasks** in the studio.
+
+## Slow start and the daily limit
+
+Slow start is on by default: at most 10 live actions a day in week 1, then 15, 20 and 25. After that only your own daily limit counts (30 unless you change it). Previews are not counted.
+
+## Approve before going live
+
+After a preview the studio lists what Aurora would do. Untick what you do not want, change a comment if you like, then press **Do these** twice. Only the ticked lines are done.
 
 ## Human-like typing and pace
 
@@ -64,7 +72,11 @@ Open the studio and choose **Debug log**. Aurora keeps a rolling record (last 1,
 
 ## Page check (when something stops working)
 
-On any TikTok tab open the floating **✦ Aurora** panel and press **Check page**. It lists what Aurora can see on that page (signed in, English interface, like button count, author, profile header, follower popup, any warning) and copies the report to your clipboard. It contains counts and ✓/✗ only: no usernames, links or tokens. Send it with the pause message when asking for help.
+On any TikTok tab open the floating **✦ Aurora** panel and press **Check page**. It lists what Aurora can see on that page (signed in, language, like button count, author, profile header, follower popup, any warning) and copies the report to your clipboard. It contains counts and ✓/✗ only: no usernames, links or tokens. Send it with the pause message when asking for help.
+
+## Check TikTok
+
+**Check TikTok** in the studio menu opens one profile and one video and says which parts Aurora still recognises. It clicks nothing.
 
 ## Build a package
 

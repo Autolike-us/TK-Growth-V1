@@ -24,7 +24,7 @@ with sync_playwright() as p:
  page=context.new_page()
  def fixture(body,url=URL,actor=True):
   page.goto(url);page.set_content((NAV if actor else '')+body);page.add_script_tag(content=MOCK)
-  for f in ['selectors.js','dom.js','comments.js','content.js']:page.add_script_tag(path=str(ROOT/f))
+  for f in ['words.js','selectors.js','dom.js','comments.js','content.js']:page.add_script_tag(path=str(ROOT/f))
  def step(action='like',dry=True,kind='engage',url=URL,**extra):
   c=dict(action=action,dry=dry,mode='posts',exclude=[],maxAge=0,videos=False,scanLimit=2,perUser=2,comment='Nice video!');c.update(extra)
   return page.evaluate('''arg=>new Promise(resolve=>listeners[0]({action:'step',step:{kind:arg.kind,url:arg.url,username:'alice'},config:arg.c,jobId:'test'},{id:'extension'},resolve))''',dict(kind=kind,url=url,c=c))

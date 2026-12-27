@@ -1,8 +1,9 @@
 globalThis.AuroraDOM={
+ W:globalThis.AuroraWords,
  visible:e=>!!e?.getClientRects().length,
  controls(root){return root?[...root.querySelectorAll('button,[role="button"]')].filter(this.visible):[];},
- text(e){const copy=e.cloneNode(true);copy.querySelectorAll('svg').forEach(x=>x.remove());return copy.textContent.trim();},
- button(root,label){return this.controls(root).find(e=>this.text(e)===label||e.getAttribute('aria-label')===label);},
+ text(e){const copy=e.cloneNode(true);copy.querySelectorAll('svg').forEach(x=>x.remove());return this.W.en(copy.textContent);},
+ button(root,label){return this.controls(root).find(e=>this.text(e)===label||this.W.en(e.getAttribute('aria-label'))===label);},
  scope(){const pick=q=>[...document.querySelectorAll(q)].find(this.visible);return pick('[data-e2e="browse-video-container"],[class*="DivBrowserModeContainer"],main,[role="main"]')||pick('[data-e2e="user-page"],#main-content-others_homepage,[id^="main-content"],[data-e2e="challenge-item-list"],#app')||(document.body&&this.visible(document.body)?document.body:null);},
  profileHeader(root){return root.querySelector('[data-e2e="user-page"]')||root;},
  names(root){return !root?[]:[...new Set([...root.querySelectorAll('a[href]')].filter(this.visible).map(a=>AuroraSelectors.profileName(a.href)?.toLowerCase()).filter(Boolean))];},
@@ -12,19 +13,26 @@ globalThis.AuroraDOM={
    if(name)return name.toLowerCase();
   }
   return null;},
+ // "@nasa’s video “Today we…” (7301)": lets a person check which video a preview is about.
+ postInfo(root,who){
+  const e=[...root.querySelectorAll('[data-e2e="browse-video-desc"],[data-e2e="video-desc"],[data-e2e="new-desc-span"]')].find(this.visible),said=String(e?.innerText||'').replace(/\s+/g,' ').trim(),url=AuroraSelectors.postURL(location.href)||'',id=url.split('/').pop();
+  return '@'+(who||this.author(root)||'')+(/\/photo\//.test(url)?'’s photo post':'’s video')+(said?' “'+said.slice(0,70)+(said.length>70?'…':'')+'”':', no caption found')+(id?' ('+id+')':'');
+ },
+ // An advertisement between the videos: a short "Sponsored" / "Ad" label outside the comments and the caption.
+ isAd(root){return [...root.querySelectorAll('[data-e2e*="ad-label"],span,p,div,a')].some(e=>!e.childElementCount&&/^(sponsored|ad|promoted|publicidad|anuncio|patrocinado|contenido promocionado)$/i.test((e.textContent||'').trim())&&this.visible(e)&&!e.closest('[data-e2e*="comment"],[data-e2e*="video-desc"],[class*="Comment"],nav,aside'));},
  commentRows(root){return !root?[]:[...root.querySelectorAll('[data-e2e="comment-item"],[data-e2e="comment-level-1"]')].filter(this.visible);},
  commenters(root){return [...new Set(this.commentRows(root).map(row=>this.names(row)[0]).filter(Boolean))];},
  listDialog(source){
-  const known=[...document.querySelectorAll('[role="dialog"],[data-e2e="follow-info-popup"],[class*="DivModalContainer"]')].filter(this.visible).find(e=>new RegExp(`\\b${source}\\b`,'i').test(e.getAttribute('aria-label')||e.textContent||''));
+  const known=[...document.querySelectorAll('[role="dialog"],[data-e2e="follow-info-popup"],[class*="DivModalContainer"]')].filter(this.visible).find(e=>new RegExp(`\\b${this.W.list(source)}\\b`,'i').test(e.getAttribute('aria-label')||e.textContent||''));
   if(known)return known;
-  const tabRe=new RegExp(`^${source}\\s*[\\d.,]+\\s*[KMB]?$`,'i');
+  const tabRe=new RegExp(`^${this.W.list(source)}\\s*[\\d.,]+\\s*[KMB]?$`,'i');
   const tabs=[...document.querySelectorAll('[role="tab"],div,span,a,button,p,h2,h3')].filter(e=>this.visible(e)&&tabRe.test(e.textContent.trim()));
   for(const tab of tabs){for(let n=tab.parentElement;n&&n!==document.body&&n!==document.documentElement;n=n.parentElement){if(n.querySelector('[data-e2e="user-page"],[data-e2e="user-title"],nav'))break;if(this.names(n).length>=2)return n;}}
   return null;
  },
  scrollContainer(root){return [root,...root.querySelectorAll('div,ul')].filter(e=>e.clientHeight>80&&e.scrollHeight>e.clientHeight+40&&/auto|scroll/.test(getComputedStyle(e).overflowY)).sort((a,b)=>b.scrollHeight-a.scrollHeight)[0];},
  actor(){
-  const fromMenu=[...document.querySelectorAll('a[data-e2e="profile-icon"],a[data-e2e="nav-profile"],a[aria-label="Profile"]')].filter(this.visible).map(a=>AuroraSelectors.profileName(a.href)?.toLowerCase()).find(Boolean);
+  const fromMenu=[...document.querySelectorAll('a[data-e2e="profile-icon"],a[data-e2e="nav-profile"],a[aria-label="Profile"],a[aria-label="Perfil"]')].filter(this.visible).map(a=>AuroraSelectors.profileName(a.href)?.toLowerCase()).find(Boolean);
   if(fromMenu)return fromMenu;
   // Fallback: the signed-in user's name is part of the page's own startup data.
   try{const el=document.getElementById('__UNIVERSAL_DATA_FOR_REHYDRATION__');const u=JSON.parse(el?.textContent||'null')?.['__DEFAULT_SCOPE__']?.['webapp.app-context']?.user?.uniqueId;return /^[\w.]{1,30}$/.test(u||'')?u.toLowerCase():null;}catch{return null;}
@@ -42,7 +50,7 @@ globalThis.AuroraDOM={
  commentsButtons(root){const q='[data-e2e="browse-comment-icon"],[data-e2e="comment-icon"],[aria-label^="Read or add comments"]';const find=r=>r?[...r.querySelectorAll(q)].filter(this.visible).map(e=>e.closest('button,[role="button"]')||e):[];const mid=innerHeight/2,dist=e=>{const r=e.getBoundingClientRect();return Math.abs(r.top+r.height/2-mid);};return [...new Set([...find(root),...find(document)])].sort((a,b)=>dist(a)-dist(b));},
  press(el){const r=el.getBoundingClientRect(),o={bubbles:true,cancelable:true,view:window,clientX:r.left+r.width/2,clientY:r.top+r.height/2,button:0};for(const t of ['pointerover','mouseover','pointermove','mousemove','pointerdown','mousedown','pointerup','mouseup','click']){const C=t.startsWith('pointer')?PointerEvent:MouseEvent;el.dispatchEvent(new C(t,{...o,pointerId:1,isPrimary:true}));}},
  commentsButton(root){return this.commentsButtons(root)[0]||null;},
- commentField(root){if(!root)return null;const ok=e=>this.visible(e)&&(e.isContentEditable||e.tagName==='TEXTAREA');const hint=e=>/comment/i.test((e.placeholder||'')+(e.getAttribute('aria-label')||'')+(e.getAttribute('data-e2e')||'')+(e.closest('[data-e2e*="comment"]')?'comment':'')+(e.closest('[class*="CommentInput" i],[class*="comment-input" i]')?'comment':''));const all=[...root.querySelectorAll('textarea,[contenteditable="true"],[contenteditable="plaintext-only"],[role="textbox"],[data-e2e*="comment-input"]')].map(e=>e.isContentEditable||e.tagName==='TEXTAREA'?e:(e.querySelector('[contenteditable="true"],textarea')||e)).filter(ok);return all.find(hint)||null;},
+ commentField(root){if(!root)return null;const ok=e=>this.visible(e)&&(e.isContentEditable||e.tagName==='TEXTAREA');const hint=e=>/comment|comentario/i.test((e.placeholder||'')+(e.getAttribute('aria-label')||'')+(e.getAttribute('data-e2e')||'')+(e.closest('[data-e2e*="comment"]')?'comment':'')+(e.closest('[class*="CommentInput" i],[class*="comment-input" i]')?'comment':''));const all=[...root.querySelectorAll('textarea,[contenteditable="true"],[contenteditable="plaintext-only"],[role="textbox"],[data-e2e*="comment-input"]')].map(e=>e.isContentEditable||e.tagName==='TEXTAREA'?e:(e.querySelector('[contenteditable="true"],textarea')||e)).filter(ok);return all.find(hint)||null;},
  fieldText(field){return 'value' in field?field.value:field.textContent;},
  // One typed character (used by the human-paced typing); keeps the caret at the end of the box.
  // Puts the caret at the end of the text inside the editor's own text leaf (never on the outer wrapper), which rich-text editors like Draft.js need to track the selection.
