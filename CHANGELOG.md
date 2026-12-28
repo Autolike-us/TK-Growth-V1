@@ -1,5 +1,49 @@
 # Changelog
 
+## 1.4.2 — Scheduled videos
+- Reply helper: the date on a scheduled video is no longer taken for its number of views, so the video is left out.
+
+## 1.4.1 — Your own videos only
+- Profiles without videos are read again (their name and Follow button stand in another part of the page). A profile that still cannot be read is skipped with a reason; three in a row pause the task.
+- Reply helper: reads comments only while your own video is open, holds the player, and leaves out scheduled and private videos.
+- Skipped videos are counted with the reason, for example “skipped: 17 older than 7 days”. A list of people says how many are on your never touch list.
+- Comment words match whole words and their plural. Dates follow your computer's clock. My videos: all lines sorted by views, with a title where TikTok shows one.
+
+## 1.4.0 — Choose better, answer more
+- **Never touch**: a list of friends, customers and competitors that every task skips. It is read again before every step and when you approve a preview.
+- **Account filters**: skip private accounts, accounts without a photo or videos, and accounts with more followers than you choose. What cannot be read is skipped, with the reason.
+- **Old videos**: skip videos older than a number of days.
+- **Commenters**: the owner of the video and you are left out, the preview shows what each person wrote, and you can ask only for people who used certain words.
+- A preview says when an account is private, because a follow is then a request.
+- **What Aurora really did**: every real action with date, account, comment and result, and a CSV download.
+- **Reply helper**: reads new comments on your own newest videos and suggests an answer in English or Spanish. You copy it and send it yourself.
+- **My videos**: your videos by views, likes or likes per 100 views, with a CSV download.
+
+## 1.3.2 — Who wrote the comment
+- Commenters are read from the name next to a comment, as TikTok builds its page now. People mentioned in a comment, and replies, are not taken for the writer.
+- The same reading confirms that your own comment was posted.
+
+## 1.3.1 — Only the video itself
+- A page opened by its link can show buttons of suggested videos too. Aurora now uses only the buttons of the video you asked for.
+- An advert beside the video no longer makes Aurora take the video for an ad.
+- Commenters: Aurora opens the Comments tab when TikTok starts on "You may like", in English and Spanish.
+- The caption is also found when it is not next to the buttons.
+- Check TikTok reads the language after TikTok has finished changing it.
+- A preview names all videos and accounts, and the skipped number counts videos passed over inside a profile.
+
+## 1.3.0 — Safer to go live
+- **Approve before going live.** After a preview, untick what you do not want, change a comment if needed, and press "Do these". Only those lines are done.
+- **Slow start**, on by default: 10 live actions a day in week 1, then 15, 20 and 25.
+- **Full stop on a warning.** A captcha, a security check or "try again later" now ends the task and keeps live tasks off for 24 hours. Aurora no longer goes on by itself after a captcha.
+- **Check TikTok** in the menu shows which parts of TikTok Aurora still recognises.
+- **Start here** guide in English and Spanish, and a notice about the risk to your account before the first live task.
+- **TikTok in Spanish** (new): Aurora knows the Spanish button names. Preview first and read the results.
+- Fixed: actions done in a profile run that broke off half-way were missing from the daily count.
+- Previews name each video: whose it is, how its caption starts and its number, and which comment goes on it.
+- One more look right before the Like click: if the video already has your like, nothing is pressed.
+- Ads between the videos are left out.
+- The daily limit is on by default (30; 0 = off).
+
 ## 1.2.3 — Move or hide the Aurora button
 - **Move it**: drag the floating Aurora button to any corner of the page. Aurora remembers the spot, and the panel opens up or down so it never goes off screen. Double-click the button to put it back.
 - **Hide it**: a small × next to the button hides it. Turn it back on with the checkbox "Show the Aurora button on pages" in the toolbar popup. If a task pauses and needs you, the button still appears so you do not miss it.

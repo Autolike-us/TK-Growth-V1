@@ -11,6 +11,6 @@ globalThis.AuroraSelectors = {
   const counted=[...root.querySelectorAll(`[data-e2e="${source}-count"]`)].filter(vis).map(c=>c.parentElement&&c.parentElement.querySelector(`[data-e2e="${source}"]`)).find(vis);
   if(counted)return counted;
   const outside=e=>!e.closest('nav,aside,[data-e2e*="nav"],[class*="SideNav"],[class*="NavContainer"]')&&!(e.tagName==='A'&&e.getAttribute('href')&&!/^\/@/.test(e.getAttribute('href')));
-  return [...root.querySelectorAll(`[data-e2e="${source}"],button,[role="button"],a`)].find(e=>vis(e)&&outside(e)&&(e.getAttribute('data-e2e')===source||new RegExp(`\\b${source}\\b`,'i').test(e.getAttribute('aria-label')||e.textContent||'')))||null;
+  return [...root.querySelectorAll(`[data-e2e="${source}"],button,[role="button"],a`)].find(e=>vis(e)&&outside(e)&&(e.getAttribute('data-e2e')===source||new RegExp(`\\b${globalThis.AuroraWords?.list(source)||source}\\b`,'i').test(e.getAttribute('aria-label')||e.textContent||'')))||null;
  }
 };
