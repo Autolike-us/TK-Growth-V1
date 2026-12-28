@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.3 — License check
+- When the server refuses a key, the studio shows the reason and stops. Before, it asked again and again until the server answered “Too many attempts”.
+
 ## 1.4.2 — Scheduled videos
 - Reply helper: the date on a scheduled video is no longer taken for its number of views, so the video is left out.
 

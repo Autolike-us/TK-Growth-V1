@@ -78,3 +78,13 @@ test('being offline never grants access with an expired token, and never wipes a
 
 test('a server error reply is reported with its HTTP status and never treated as an invalid key', async () => { const s = await signer(); const { L, data } = env({ jwk: s.jwk, fetchImpl: async () => ({ status: 500, json: async () => ({ ok: false, error: 'Something went wrong. Please try again.' }) }) }); const r = await L.activate('AUR-AAAA-BBBB-CCCC'); assert.equal(r.ok, false); assert.equal(r.offline, true); assert.match(r.message, /HTTP 500/); assert.match(r.message, /Something went wrong/); assert.notEqual(data.license?.status, 'invalid'); });
 test('a non-JSON reply (for example a firewall page) is reported as an unexpected reply', async () => { const s = await signer(); const { L } = env({ jwk: s.jwk, fetchImpl: async () => ({ status: 406, json: async () => { throw new Error('not json'); } }) }); const r = await L.activate('AUR-AAAA-BBBB-CCCC'); assert.equal(r.ok, false); assert.match(r.message, /HTTP 406/); });
+
+test('a refused key is asked about once, not again and again by a page that repaints on every change',async()=>{
+  let calls=0;const {L,data}=env({jwk:null,fetchImpl:async()=>{calls++;return{status:403,json:async()=>({ok:false,status:'device_limit',message:'This license is already used on 3 browsers.'})};}});
+  assert.equal((await L.activate(KEY)).status,'device_limit');for(let i=0;i<20;i++){const r=await L.check();assert.equal(r.allowed,false);assert.equal(r.status,'device_limit');assert.match(r.message,/3 browsers/);}
+  assert.equal(calls,1);await L.activate(KEY);assert.equal(calls,2);
+  data.license.checkedAt=Date.now()-61e3;await L.check();assert.equal(calls,3);
+});
+test('a saved "active" that the server did not just confirm is not enough',async()=>{const {L,data}=env({jwk:null});data.license={key:KEY,installId:'install-1',status:'active',token:'x.y.z',checkedAt:Date.now()};assert.equal((await L.check()).allowed,false);});
+test('two checks at the same moment send one request',async()=>{let calls=0;const {L,data}=env({jwk:null,fetchImpl:async()=>{calls++;await new Promise(r=>setTimeout(r,20));return{status:404,json:async()=>({ok:false,status:'invalid',message:'License key not found.'})};}});data.license={key:KEY,installId:'install-1'};await Promise.all([L.check(),L.check(),L.check()]);assert.equal(calls,1);});
+test('too many checks: says how long to wait, and keeps what was saved',async()=>{const {L,data}=env({jwk:null,fetchImpl:async()=>({status:429,json:async()=>({ok:false,error:'Too many attempts.'})})});const r=await L.activate(KEY);assert.equal(r.ok,false);assert.match(r.message,/up to an hour/);assert.equal(data.license.key,KEY);});
