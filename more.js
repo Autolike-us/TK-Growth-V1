@@ -54,7 +54,7 @@ function progress(kind,go){const p=el('p','hint'),stop=button('','Stop');stop.hi
   const mid=seen.length?seen[Math.floor(seen.length/2)]:null;
   out.replaceChildren(el('p','hint','@'+report.me+' · read '+new Date(report.time).toLocaleString()+(mid!=null?' · a normal video of yours gets about '+n(mid)+' views':'')),table(['#','Video','Date','Views','Likes','Comments','Likes per 100 views'],rows.map((r,i)=>[i+1,link(r.url,r.text||'Open video'),day(r.time),n(r.views),n(r.likes),n(r.comments),rate(r)==null?'—':rate(r).toFixed(1)]),[3,4,5,6]));
  };
- sort.onchange=paint;save.onclick=()=>csv('aurora-tiktok-videos.csv',['date','video','link','views','likes','comments','shares','likes per 100 views'],rows.map(r=>[r.time?new Date(r.time).toISOString().slice(0,10):'',r.text,r.url,r.views??'',r.likes??'',r.comments??'',r.shares??'',rate(r)==null?'':rate(r).toFixed(1)]));
+ sort.onchange=paint;save.onclick=()=>csv('aurora-tiktok-videos.csv',['date','video','link','views','likes','comments','shares','likes per 100 views'],rows.map(r=>[r.time?AuroraFacts.day(r.time):'',r.text,r.url,r.views??'',r.likes??'',r.comments??'',r.shares??'',rate(r)==null?'':rate(r).toFixed(1)]));
  chrome.storage.onChanged.addListener((c,a)=>{if(a==='local'&&c.report)paint();});paint();
 }
 

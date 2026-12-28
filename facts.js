@@ -18,7 +18,7 @@ globalThis.AuroraFacts={
   const i=this.page()['webapp.user-detail']?.userInfo,own=String(i?.user?.uniqueId||'').toLowerCase()===name?i:null,st=own?.stats||own?.statsV2;
   const img=root?.querySelector('[data-e2e="user-avatar"] img,[class*="Avatar" i] img,img[class*="Avatar" i]'),src=own?own.user.avatarLarger||own.user.avatarMedium||own.user.avatarThumb||'':img?.src;
   return {
-   priv:typeof own?.user?.privateAccount==='boolean'?own.user.privateAccount:why==='the account is private'?true:root?.querySelector('[data-e2e="user-post-item"],a[href*="/video/"]')?false:null,
+   priv:typeof own?.user?.privateAccount==='boolean'?own.user.privateAccount:why==='the account is private'?true:why==='it has no videos'?false:root?.querySelector('[data-e2e="user-post-item"],a[href*="/video/"]')?false:null,
    photo:src===undefined?null:!!src&&!this.NO_PHOTO.test(src),
    followers:num(st?.followerCount)??this.count(root?.querySelector('[data-e2e="followers-count"]')?.textContent),
    videos:num(st?.videoCount)??(why==='it has no videos'?0:root?.querySelector('a[href*="/video/"],a[href*="/photo/"]')?1:null)
@@ -37,7 +37,11 @@ globalThis.AuroraFacts={
   const id=String(url||'').split('/').pop(),i=this.page()['webapp.video-detail']?.itemInfo?.itemStruct,s=i&&String(i.id)===id?i.statsV2||i.stats||{}:null,n=v=>v===undefined||v===null||v===''?null:Number(v);
   return s?{views:n(s.playCount),likes:n(s.diggCount),comments:n(s.commentCount),shares:n(s.shareCount),text:String(i.desc||'')}:{views:null,likes:null,comments:null,shares:null,text:''};
  },
+ // Whose video this page was loaded for, from the page's own data; null when it does not say.
+ owner(url){const i=this.page()['webapp.video-detail']?.itemInfo?.itemStruct;return i&&String(i.id)===String(url||'').split('/').pop()&&String(i.author?.uniqueId||'').toLowerCase()||null;},
+ // The day on this computer's clock, as 2026-12-27.
+ day(t){const d=new Date(t),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());},
  plain:t=>String(t||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim(),
  // Does the comment use one of the words? "price" also finds "prices"; accents and capitals do not matter.
- says(text,words){const t=' '+this.plain(text).replace(/[^\p{L}\p{N}]+/gu,' ')+' ';return words.some(w=>{const x=this.plain(w).replace(/[^\p{L}\p{N}]+/gu,' ').trim();return !!x&&t.includes(' '+x);});}
+ says(text,words){const t=' '+this.plain(text).replace(/[^\p{L}\p{N}]+/gu,' ')+' ';return words.some(w=>{const x=this.plain(w).replace(/[^\p{L}\p{N}]+/gu,' ').trim();return !!x&&(x.length<4?['']:['','s','es','n']).some(end=>t.includes(' '+x+end+' '));});}
 };

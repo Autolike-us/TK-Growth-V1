@@ -5,7 +5,14 @@ globalThis.AuroraDOM={
  text(e){const copy=e.cloneNode(true);copy.querySelectorAll('svg').forEach(x=>x.remove());return this.W.en(copy.textContent);},
  button(root,label){return this.controls(root).find(e=>this.text(e)===label||this.W.en(e.getAttribute('aria-label'))===label);},
  scope(){const pick=q=>[...document.querySelectorAll(q)].find(this.visible);return pick('[data-e2e="browse-video-container"],[class*="DivBrowserModeContainer"],main,[role="main"]')||pick('[data-e2e="user-page"],#main-content-others_homepage,[id^="main-content"],[data-e2e="challenge-item-list"],#app')||(document.body&&this.visible(document.body)?document.body:null);},
- profileHeader(root){return root.querySelector('[data-e2e="user-page"]')||root;},
+ profileHeader(root){
+  const T='[data-e2e="user-title"],[data-e2e="user-subtitle"]',page=root.querySelector('[data-e2e="user-page"]');if(root.querySelector(T))return page?.querySelector(T)?page:root;
+  // Profiles without videos: the main part only says "No content", and the name and Follow button stand elsewhere on the page.
+  // Take the smallest box around the name that has the button, and never one that also holds another account.
+  const t=[...document.querySelectorAll(T)].find(this.visible);if(!t)return page||root;
+  const me=AuroraSelectors.profileName(location.href)?.toLowerCase(),other=u=>[...u.querySelectorAll('a[href]')].some(a=>{const n=AuroraSelectors.profileName(a.href)?.toLowerCase();return n&&n!==me;}),has=u=>['Follow','Follow back','Following','Requested','Friends','Edit profile'].some(l=>this.button(u,l));
+  let u=t;while(!has(u)&&u.parentElement&&u.parentElement!==document.body&&!other(u.parentElement))u=u.parentElement;return u;
+ },
  names(root){return !root?[]:[...new Set([...root.querySelectorAll('a[href]')].filter(this.visible).map(a=>AuroraSelectors.profileName(a.href)?.toLowerCase()).filter(Boolean))];},
  author(root){const sel='[data-e2e="browse-username"],[data-e2e="video-author-uniqueid"],[data-e2e="browse-user-avatar"],[data-e2e="video-author-avatar"],[data-e2e="video-author-nickname"],[data-e2e="browse-user-name"]';
   for(const e of [...root.querySelectorAll(sel)].filter(this.visible)){

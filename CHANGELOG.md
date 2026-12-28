@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.1 — Your own videos only
+- Profiles without videos are read again (their name and Follow button stand in another part of the page). A profile that still cannot be read is skipped with a reason; three in a row pause the task.
+- Reply helper: reads comments only while your own video is open, holds the player, and leaves out scheduled and private videos.
+- Skipped videos are counted with the reason, for example “skipped: 17 older than 7 days”. A list of people says how many are on your never touch list.
+- Comment words match whole words and their plural. Dates follow your computer's clock. My videos: all lines sorted by views, with a title where TikTok shows one.
+
 ## 1.4.0 — Choose better, answer more
 - **Never touch**: a list of friends, customers and competitors that every task skips. It is read again before every step and when you approve a preview.
 - **Account filters**: skip private accounts, accounts without a photo or videos, and accounts with more followers than you choose. What cannot be read is skipped, with the reason.

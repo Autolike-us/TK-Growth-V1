@@ -5,6 +5,8 @@ let busy=false;
 const TESTER=(()=>{try{return (chrome.runtime.getManifest().content_scripts||[]).some(c=>(c.js||[]).includes('tester/tester.js'));}catch{return false;}})();
 const LIVE_OFF='This is the TEST build: preview only. Live tasks are switched off.';
 // Errors raised before any click is sent; safe to retry while TikTok finishes rendering.
+// A profile that cannot be read is left out; three in a row mean that something else is wrong, and the task pauses.
+const UNREAD=/Cannot verify the rendered profile|Follow control unavailable/;
 const RETRYABLE=/did not render this page|Cannot verify the rendered profile|No posts appeared|Cannot identify this post author|Cannot verify the video author|Could not find the|dialog did not open|The first video did not open|Cannot identify a unique video Like control/;
 // Pauses that need a person (not a one-click Resume).
 const NEEDS_HUMAN=/captcha|verify|verification|restricted|Sign in|Daily cap|interrupted|restarted|unknown/i;
@@ -89,20 +91,21 @@ async function tick(){
   job.navigation=null;job.message='Reading TikTok: '+step.kind;await save(job);
   if(action){job.inFlight=true;await save(job);}
   await dlog('info',`Step ${step.kind} ${short(step.url)}${job.config.dry?' [preview]':''}`);
-  const r=await sendStep(job,['walk','listfollow'].includes(step.kind)?{...step,done:job.done||0,room}:step);
+  let r=await sendStep(job,['walk','listfollow'].includes(step.kind)?{...step,done:job.done||0,room}:step);
   // A profile walk that broke off half-way still did some real actions: count them, so the daily limit stays true.
   if(action&&['walk','listfollow'].includes(step.kind)&&!r?.performed){const {walk}=await chrome.storage.local.get('walk'),j=(await chrome.storage.local.get('job')).job;if(walk?.id===job.id&&walk.acted>0&&j?.id===job.id){await chrome.storage.local.remove('walk');for(let i=0;i<walk.acted;i++)await bumpDaily();await AuroraGuard.mark();const act=step.act||job.config.action;for(const x of [job,j]){x.done=(x.done||0)+walk.acted;if(act in (x.counts||{}))x.counts[act]+=walk.acted;}await chrome.storage.local.set({job:j});}}
   const latest=(await chrome.storage.local.get('job')).job;if(latest?.id!==job.id||latest.status!=='running')return;
   job.inFlight=false;await save(job);
-  if(r?.error&&RETRYABLE.test(r.error)&&(job.retries||0)<3){job.retries=(job.retries||0)+1;job.message=`TikTok was still loading (${r.error}) Retrying ${job.retries}/3…`;job.nextAt=Date.now()+8000;await save(job);await dlog('warn',`Retry ${job.retries}/3 after: ${r.error}`,ctx(r));await schedule(job);return;}
+  if(r?.error&&RETRYABLE.test(r.error)&&(job.retries||0)<(UNREAD.test(r.error)?1:3)){job.retries=(job.retries||0)+1;job.message=`TikTok was still loading (${r.error}) Retrying ${job.retries}/3…`;job.nextAt=Date.now()+8000;await save(job);await dlog('warn',`Retry ${job.retries}/3 after: ${r.error}`,ctx(r));await schedule(job);return;}
+  if(r?.error&&UNREAD.test(r.error)&&step.kind==='account'&&(job.unread=(job.unread||0)+1)<3){await dlog('warn','Left out: '+r.error,ctx(r));r={message:`Skipped @${step.username}: this profile could not be read.`};}else if(r&&!r.error&&step.kind==='account')job.unread=0;
   if(r?.error){await dlog('error','Step failed: '+r.error,ctx(r));throw Error(r.error);}if(!r)throw Error('TikTok returned no result.');
   job.retries=0;
   if(r.wait){job.message=r.wait;job.nextAt=Date.now()+3000;await save(job);await schedule(job);return;}
-  try{await chrome.storage.local.remove('walk');}catch{}job.queue.shift();const more=AuroraEngine.expand(job,step,r);job.queue.unshift(...more);
+  try{await chrome.storage.local.remove('walk');}catch{}job.queue.shift();const left=step.kind==='users'?new Set((r.users||[]).filter(x=>(job.config.never||[]).includes(String(x).replace(/^@/,'').toLowerCase()))).size:0,more=AuroraEngine.expand(job,step,r);job.queue.unshift(...more);
   // Targets finished so far (for "Target 2 of 5"); a discovery step is replaced by the targets it found.
   if(['walk','account','engage','listfollow'].includes(step.kind))closeStep(job,step,r);else job.total=Math.max((job.finished?.length||0),(job.total||0)-1+more.length);
   let gap=quick();
-  if(['users','posts','author'].includes(step.kind))job.message=`Discovered ${more.length} ${step.kind==='posts'?'posts':'profiles'}. ${r.note||''}`;
+  if(['users','posts','author'].includes(step.kind))job.message=`Discovered ${more.length} ${step.kind==='posts'?'posts':'profiles'}. ${r.note||''}${left?` ${left} on your never touch list.`:''}`;
   else{if(r.performed||r.preview){const n=['walk','listfollow'].includes(step.kind)?Math.max(1,r.count||1):1;gap=pause(job);job.done=(job.done||0)+n;if(r.performed){if(r.likes!==undefined){job.counts.like+=r.likes;job.counts.follow+=r.follows||0;}else job.counts[step.act||job.config.action]+=n;for(let i=0;i<n;i++)await bumpDaily();await AuroraGuard.mark();}else{job.previewed+=n;AuroraGuard.collect(job,r);}job.skipped=(job.skipped||0)+(r.skipped||0);}else job.skipped+=Math.max(1,r.skipped||0);job.liked=job.counts.like;job.message=r.message;}
   await log(job.message,step.url);await dlog('info','→ '+job.message,/^Skipped/.test(job.message||'')?ctx(r):undefined);
   if(!job.queue.length||(job.done||0)>=job.config.limit){await finish(job);return;}
@@ -156,10 +159,11 @@ async function ownVideos(kind,count,dash){
   await put({state:'running',text:'Looking up your account…'});const {me}=await ask(base,'me');
   await put({state:'running',text:'Reading your videos…'});const {videos}=await ask(base+'@'+me,'grid',{me,max:kind==='report'?60:Math.max(12,count)});
   if(!videos.length){await put({state:'done',text:'No videos were found on your profile.'});if(kind==='report')await chrome.storage.local.set({report:{time:Date.now(),me,rows:[]}});return;}
-  const newest=[...videos].sort((a,b)=>(b.time||0)-(a.time||0)),pick=(kind==='report'?[...newest].sort((a,b)=>(b.views??-1)-(a.views??-1)):newest).slice(0,count),rows=[];let fresh=0,unread=0;
+  // A tile without a number of views is not public yet (scheduled) or private: nobody can comment on it.
+  const shown=kind==='replies'&&videos.some(v=>v.views!=null)?videos.filter(v=>v.views!=null):videos,newest=[...shown].sort((a,b)=>(b.time||0)-(a.time||0)),pick=(kind==='report'?[...newest].sort((a,b)=>(b.views??-1)-(a.views??-1)):newest).slice(0,count),rows=[];let fresh=0,unread=0,moved=0;const hidden=videos.filter(v=>!shown.includes(v)&&v.time>(pick.at(-1)?.time||0)).length;
   for(const [i,v] of pick.entries()){
    await put({state:'running',text:`Video ${i+1} of ${pick.length}…`});if(i)await new Promise(r=>setTimeout(r,1500+Math.random()*2000));
-   const r=await ask(v.url,'video',{me,max:kind==='replies'?40:0});rows.push({...r.video,views:r.video.views??v.views});if(r.unread)unread++;
+   const r=await ask(v.url,'video',{me,max:kind==='replies'?40:0});rows.push({...r.video,views:r.video.views??v.views,text:r.video.text||v.text||''});if(r.unread)unread++;if(r.moved)moved++;
    if(kind==='replies'){
     const {inbox={}}=await chrome.storage.local.get('inbox');
     for(const x of r.list){const id=v.url.split('/').pop()+'|'+x.user+'|'+x.text.slice(0,200);if(inbox[id])continue;inbox[id]={user:x.user,text:x.text.slice(0,500),url:v.url,video:r.video.text.slice(0,70),t:Date.now()};fresh++;}
@@ -167,8 +171,8 @@ async function ownVideos(kind,count,dash){
    }
   }
   // Videos that were not opened still count in the report with the views shown on the profile.
-  if(kind==='report'){const opened=new Set(rows.map(r=>r.url));await chrome.storage.local.set({report:{time:Date.now(),me,rows:[...rows,...videos.filter(v=>!opened.has(v.url)).map(v=>({url:v.url,time:v.time,views:v.views,likes:null,comments:null,shares:null,text:''}))]}});}
-  const text=kind==='replies'?`${fresh} new comment${fresh===1?'':'s'} on ${pick.length} video${pick.length===1?'':'s'}.${unread?` The comments of ${unread} could not be opened.`:''}`:`${videos.length} videos read, ${pick.length} of them in detail.`;
+  if(kind==='report'){const opened=new Set(rows.map(r=>r.url));await chrome.storage.local.set({report:{time:Date.now(),me,rows:[...rows,...videos.filter(v=>!opened.has(v.url)).map(v=>({url:v.url,time:v.time,views:v.views,likes:null,comments:null,shares:null,text:v.text||''}))].sort((a,b)=>(b.views??-1)-(a.views??-1))}});}
+  const text=kind==='replies'?`${fresh} new comment${fresh===1?'':'s'} on ${pick.length} video${pick.length===1?'':'s'}.${unread?` The comments of ${unread} could not be opened.`:''}${moved?` TikTok moved on to another video during ${moved}: run it again for the rest.`:''}${hidden?` Left out ${hidden} without a view count (scheduled or private).`:''}`:`${videos.length} videos read, ${pick.length} of them in detail.`;
   await put({state:'done',text});await dlog('info',(kind==='replies'?'Reply helper: ':'Video report: ')+text);
  }catch(e){const k=AuroraGuard.alarm(e.message);if(k)await AuroraGuard.hold(k);await dlog(e.message==='Stopped.'?'info':'error','Reading your videos ended: '+e.message);await put({state:'done',text:e.message,bad:e.message!=='Stopped.'});}
  finally{reading=false;try{if(dash?.id){await chrome.tabs.update(dash.id,{active:true});await chrome.windows.update(dash.windowId,{focused:true});}}catch{}}

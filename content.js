@@ -191,9 +191,11 @@
   }
   if(S.pageKey(location.href)!==startKey){history.back();await wait(1200);}
  }
+ // Where the facts of a profile stand: normally the main part, else the box with the name.
+ const profileRoot=()=>{const r=D.scope()||document.body,h=D.profileHeader(r);return r.contains(h)?r:h;};
  // The account filters: opens nothing, reads the profile that is on screen.
  async function unwanted(c,name,id){
-  if(!F.wants(c))return null;const read=()=>F.profile(name,D.scope()||document.body,emptyWhy({username:name}));
+  if(!F.wants(c))return null;const read=()=>F.profile(name,profileRoot(),emptyWhy({username:name}));
   let f=read();for(let t=0;t<8000&&/^could not/.test(F.reject(c,f)||'');t+=500){await active(id);await wait(500);f=read();}
   T('profile facts',JSON.stringify(f));return F.reject(c,f);
  }
@@ -211,7 +213,7 @@
   T('walk',label,'tiles',tilesOf(s).length,'max',max);await progress(id,0,label+': opening the first video…');
   tile.scrollIntoView({block:'center',behavior:'instant'});await think(700,1500);await active(id);tile.click();
   if(!await until(()=>{if(!inVideo())return false;const r=videoRoot();return r&&D.author(r);},id,15000))throw Error('The first video did not open. Check the task tab and resume.');
-  let acted=0,lastSkip='',skippedLiked=0,passed=0;const about=[],items=[],visited=new Set(),retried=new Set(),seenAuthors=new Set();
+  let acted=0,lastSkip='',passed=0;const why={};const about=[],items=[],visited=new Set(),retried=new Set(),seenAuthors=new Set();
   const both=c.action==='followlike',lf={likes:0,follows:0};
   // Follow + like: on each video like it, then follow its author; either half may be skipped (already liked / already following).
   const likeFollow=async root=>{
@@ -245,7 +247,7 @@
     }
     }
     if(r.items)items.push(...r.items);
-    if(r.performed||r.preview){acted++;if(r.about)about.push(name?r.about.replace(/^@\S+’s (video|photo post),? /,''):r.about);}else{passed++;lastSkip=String(r.message||'').replace(/^Skipped:\s*/,'');if(/already liked/i.test(lastSkip))skippedLiked++;}
+    if(r.performed||r.preview){acted++;if(r.about)about.push(name?r.about.replace(/^@\S+’s (video|photo post),? /,''):r.about);}else{passed++;lastSkip=String(r.message||'').replace(/^Skipped:\s*/,'');{const w=/already liked/i.test(lastSkip)?'already liked':/^older than/i.test(lastSkip)?'older than '+c.maxAge+' day'+(c.maxAge===1?'':'s'):/date of this/i.test(lastSkip)?'with a date that could not be read':/never touch list/i.test(lastSkip)?'on your never touch list':lastSkip.replace(/\.$/,'').slice(0,80)||'other';why[w]=(why[w]||0)+1;}}
     await progress(id,acted,label+': video '+visited.size+' '+(r.performed?'done ✓':r.preview?'checked':'skipped ('+lastSkip+')')+' · '+acted+'/'+max+(name?' on this profile':''),0,visited.size,max);
     if(acted>=max)break;
     // pace only after a real action; skipped videos move on quickly
@@ -260,7 +262,7 @@
    }
   }finally{try{await closeVideo(startKey);}catch{}}
   if(!acted)return {skipped:passed,message:`Skipped ${label}: ${lastSkip||'nothing eligible'}.`};
-  const extra=skippedLiked?` (${skippedLiked} already liked skipped)`:'';
+  const extra=passed?` (skipped: ${Object.entries(why).map(([w,n])=>n+' '+w).join(', ')})`:'';
   const where=name?'on @'+name:'from '+label;
   if(both)return c.dry?{preview:true,count:acted,skipped:passed,items,message:`Preview: would like ${lf.likes} and follow ${lf.follows} authors from ${acted} video${acted===1?'':'s'} ${where}. Nothing changed.`}:{performed:true,count:acted,skipped:passed,likes:lf.likes,follows:lf.follows,message:`Liked ${lf.likes} video${lf.likes===1?'':'s'} and followed ${lf.follows} author${lf.follows===1?'':'s'} ${where}.`};
   return c.dry?{preview:true,count:acted,skipped:passed,items,message:`Preview: would ${c.action==='comment'?'comment on':c.action==='follow'?'follow the authors of':'like'} ${acted} video${acted===1?'':'s'} ${where}${extra}${about.length?': '+about.join(', '):''}. Nothing changed.`}:{performed:true,count:acted,skipped:passed,message:`${verb[0].toUpperCase()+verb.slice(1)} ${acted} video${acted===1?'':'s'} ${where}${extra}.`};
@@ -381,7 +383,7 @@
     const button=D.button(hdr(),'Follow')||D.button(hdr(),'Follow back');if(!button)throw Error('Follow control unavailable.');
     const no=await unwanted(c,name,id);if(no)return {message:`Skipped @${name}: ${no}.`};
     if(c.dry){
-     const secret=F.profile(name,D.scope()||root,emptyWhy({username:name})).priv===true?' (private account: this sends a request)':'',line='@'+name+(s.said?', who wrote “'+s.said+'”':'')+secret;
+     const secret=F.profile(name,profileRoot(),emptyWhy({username:name})).priv===true?' (private account: this sends a request)':'',line='@'+name+(s.said?', who wrote “'+s.said+'”':'')+secret;
      return {preview:true,message:`Preview: follow ${line}. No change made.`,items:[{act:'follow',user:name,url:`https://www.tiktok.com/@${name}`,...(s.said||secret?{text:line}:{})}]};
     }
     if(!actor)throw Error('Cannot identify the signed-in account. Refresh TikTok.');
@@ -411,8 +413,8 @@
    ['Video author found',kind==='video'?mark(!!D.author(root)):'n/a'],
    ['Like buttons found',kind==='video'?`${likes} ${mark(likes>=1)}`:'n/a'],
    ['Like state readable',kind==='video'?mark(D.likeState(D.likeButton(root,D.author(root)))!==null):'n/a'],
-   ['Profile name header',kind==='profile'?mark(!!root.querySelector('[data-e2e="user-title"],[data-e2e="user-subtitle"]')):'n/a'],
-   ['Follow/Following button',kind==='profile'?mark(['Follow','Follow back','Following','Requested','Friends','Edit profile'].some(l=>D.button(root,l))):'n/a'],
+   ['Profile name header',kind==='profile'?mark(!!D.profileHeader(root).parentElement?.querySelector('[data-e2e="user-title"],[data-e2e="user-subtitle"]')):'n/a'],
+   ['Follow/Following button',kind==='profile'?mark(['Follow','Follow back','Following','Requested','Friends','Edit profile'].some(l=>D.button(D.profileHeader(root),l))):'n/a'],
    ['Comment box found',kind==='video'?mark(!!(D.commentField(root)||D.commentField(document))):'n/a'],
    ['Comments button found',kind==='video'?mark(!!D.commentsButton(root)):'n/a'],
    ['Next-video arrow found',kind==='video'?mark(!!(document.querySelector('[data-e2e="arrow-right"],button[aria-label*="next video" i]'))):'n/a'],
@@ -448,23 +450,38 @@
  async function readOwn(m){
   const look=async(fn,ms)=>{for(let t=0;t<ms;t+=400){blocked();const v=fn();if(v)return v;await wait(400);}return null;};blocked(true);
   if(m.what==='me'){const me=await look(()=>D.actor(),12000);if(!me)throw Error('Cannot identify the signed-in account. Sign in to TikTok and try again.');return{me};}
-  if(!await look(()=>S.pageKey(location.href)===S.pageKey(m.url),10000))throw Error('TikTok opened a different page. Try again.');
+  const movedOn=()=>({video:{url:m.url,time:F.time(m.url),views:null,likes:null,comments:null,shares:null,text:''},list:[],moved:true});
+  if(!await look(()=>S.pageKey(location.href)===S.pageKey(m.url),10000)){if(m.what==='video')return movedOn();throw Error('TikTok opened a different page. Try again.');}
   if(m.what==='grid'){
-   const s={username:m.me},read=()=>tilesOf(s);await look(()=>read().length||emptyWhy(s),15000);const got=new Map();let stale=0;
+   const s={username:m.me},read=()=>tilesOf(s);await look(()=>read().length||emptyWhy(s),15000);const got=new Map(),names=new Map();let stale=0;
    for(let i=0;i<25&&got.size<m.max&&stale<3;i++){
-    const before=got.size;for(const a of read()){const url=S.postURL(a.href),v=F.count((a.querySelector('[data-e2e="video-views"]')||a.querySelector('strong'))?.textContent);if(!got.has(url)||got.get(url)===null)got.set(url,v);}
+    const before=got.size;for(const a of read()){const url=S.postURL(a.href),alt=String(a.querySelector('img')?.alt||'').replace(/\s+(created by|creado por) .*$/is,'').replace(/\s+/g,' ').trim();if(alt.length>3)names.set(url,alt.slice(0,150));const v=F.count((a.querySelector('[data-e2e="video-views"]')||a.querySelector('strong'))?.textContent);if(!got.has(url)||got.get(url)===null)got.set(url,v);}
     stale=got.size===before?stale+1:0;if(got.size>=m.max)break;window.scrollBy(0,innerHeight);await wait(700);blocked();
    }
-   return{videos:[...got].slice(0,m.max).map(([url,views])=>({url,views,time:F.time(url)}))};
+   return{videos:[...got].slice(0,m.max).map(([url,views])=>({url,views,time:F.time(url),text:names.get(url)||''}))};
   }
   if(m.what==='video'){
-   await look(()=>{const r=videoRoot();return r&&D.author(r);},12000);const root=videoRoot()||document.body,f=F.video(m.url),near=q=>F.count([...root.querySelectorAll(q)].find(D.visible)?.textContent),cap=D.caption(root);
+   await look(()=>{const r=videoRoot();return r&&D.author(r);},12000);
+   // TikTok moves on to other people's videos by itself: hold the player, and believe only what is read while my own video is open.
+   const mine=()=>{const who=F.owner(m.url)||D.author(videoRoot()||document.body);return S.pageKey(location.href)===S.pageKey(m.url)&&(!who||who===m.me);};
+   if(!mine())return movedOn();
+   for(const p of document.querySelectorAll('video'))try{p.pause();}catch{}
+   const root=videoRoot()||document.body,f=F.video(m.url),near=q=>F.count([...root.querySelectorAll(q)].find(D.visible)?.textContent),cap=D.caption(root);
    const v={url:m.url,time:F.time(m.url),views:f.views,likes:f.likes??near('[data-e2e="like-count"],[data-e2e="browse-like-count"]'),comments:f.comments??near('[data-e2e="comment-count"],[data-e2e="browse-comment-count"]'),shares:f.shares??near('[data-e2e="share-count"]'),text:(f.text||String(cap?.innerText||'')).replace(/\s+/g,' ').trim().slice(0,150)};
    if(!m.max||v.comments===0)return{video:v,list:[]};
-   const all=D.scope()||document.body,rows=()=>commentsOf(all),got=new Map(),add=()=>{for(const x of rows())if(x.user!==m.me&&x.text)got.set(x.user+' '+x.text,x);};
+   const all=D.scope()||document.body,rows=()=>mine()?commentsOf(all):[],got=new Map();let moved=false;
    const open=await openComments(all,()=>rows().length,(fn,ms)=>look(fn,Math.min(ms,4000)));
-   for(let i=0,stale=0;open&&i<6&&got.size<m.max&&stale<2;i++){const b=got.size;add();stale=got.size===b?stale+1:0;const box=D.scrollContainer(all);if(box)box.scrollTop+=Math.max(300,box.clientHeight*.8);await wait(700);blocked();}
-   return{video:v,list:[...got.values()].slice(0,m.max),unread:!open&&v.comments!==0};
+   for(let i=0,stale=0;open&&i<6&&got.size<m.max&&stale<2;i++){
+    // Keep a round only when my video is still the open one a moment later.
+    const b=got.size,seen=rows();await wait(700);blocked();if(!mine()){moved=true;break;}
+    for(const x of seen)if(x.user!==m.me&&x.text)got.set(x.user+' '+x.text,x);stale=got.size===b?stale+1:0;
+    if(v.comments!=null&&seen.length>=v.comments)break;
+    const row=D.commentRows(all)[0];let box=row?.parentElement;while(box&&!(box.scrollHeight>box.clientHeight+40&&/auto|scroll/.test(getComputedStyle(box).overflowY)))box=box.parentElement;
+    // The list itself, not the feed of videos around it.
+    if(!box||box.querySelector('video'))box=D.scrollContainer(all);if(box)box.scrollTop+=Math.max(300,box.clientHeight*.8);await wait(400);
+   }
+   if(!mine())moved=true;
+   return{video:v,list:[...got.values()].slice(0,m.max),moved,unread:!moved&&!open&&v.comments!==0};
   }
   throw Error('Unknown request.');
  }

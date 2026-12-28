@@ -33,7 +33,7 @@ if(!part){execFileSync('node',[path.join(ROOT,'scripts/package.cjs'),'--tester']
   if(part==='like'){
    check('the panel shows the version',(await el('ver').innerText())===v);await el('startTask').click();await until(/REFUSED/);check('an empty target is refused with a reason',true);
    const {t,r}=await run({action:'like',mode:'users',target:'nasa',perUser:3,limit:3});
-   check('like preview: 3 videos, the liked one left out, each named, and a comment saying "try again later" stops nothing: '+r.split('\n').pop(),/COMPLETED/.test(t)&&/LIST TO APPROVE: 3 lines/.test(t)&&/would like 3 videos on @nasa \(1 already liked skipped\): “Caption of 111” \(111\), “Caption of 444” \(444\)/.test(r));
+   check('like preview: 3 videos, the liked one left out, each named, and a comment saying "try again later" stops nothing: '+r.split('\n').pop(),/COMPLETED/.test(t)&&/LIST TO APPROVE: 3 lines/.test(t)&&/would like 3 videos on @nasa \(skipped: 1 already liked\): “Caption of 111” \(111\), “Caption of 444” \(444\)/.test(r));
    check('the skipped number counts the liked video',/SKIPPED: 1/.test(t));check('no button was pressed on the page',await pg.evaluate(()=>!window.pressed));
    await el('refresh').click();await pg.waitForTimeout(300);check('the debug report is filled',/Aurora debug report/.test(await el('report').inputValue()));
    await el('check').click();check('Check this page works',/Signed in: ✓/.test(await el('report').inputValue()));await el('labels').click();check('button names are listed',/button: Follow/.test(await el('report').inputValue()));

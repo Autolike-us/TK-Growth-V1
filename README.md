@@ -1,4 +1,4 @@
-# Aurora • TikTok Studio 1.4.0
+# Aurora • TikTok Studio 1.4.1
 
 Adapted from the current `main` branch of Autolike-us/IG-Growth-V1 (Aurora 2.0.0). This is a separate TikTok extension; install it in its own folder so Instagram settings and history remain separate. Complete readable source is included. No build or subscription is required.
 
