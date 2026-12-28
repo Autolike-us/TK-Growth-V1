@@ -453,9 +453,11 @@
   const movedOn=()=>({video:{url:m.url,time:F.time(m.url),views:null,likes:null,comments:null,shares:null,text:''},list:[],moved:true});
   if(!await look(()=>S.pageKey(location.href)===S.pageKey(m.url),10000)){if(m.what==='video')return movedOn();throw Error('TikTok opened a different page. Try again.');}
   if(m.what==='grid'){
+   // A scheduled video shows its date ("2026 - 12 - 28 19:00") where others show their views: only a number standing alone counts.
+   const viewsOf=a=>{const t=String((a.querySelector('[data-e2e="video-views"]')||a.querySelector('strong'))?.textContent||'').trim();return /^[\d.,]+\s*(?:K|M|B|mil|mill\.?|millones)?$/i.test(t)?F.count(t):null;};
    const s={username:m.me},read=()=>tilesOf(s);await look(()=>read().length||emptyWhy(s),15000);const got=new Map(),names=new Map();let stale=0;
    for(let i=0;i<25&&got.size<m.max&&stale<3;i++){
-    const before=got.size;for(const a of read()){const url=S.postURL(a.href),alt=String(a.querySelector('img')?.alt||'').replace(/\s+(created by|creado por) .*$/is,'').replace(/\s+/g,' ').trim();if(alt.length>3)names.set(url,alt.slice(0,150));const v=F.count((a.querySelector('[data-e2e="video-views"]')||a.querySelector('strong'))?.textContent);if(!got.has(url)||got.get(url)===null)got.set(url,v);}
+    const before=got.size;for(const a of read()){const url=S.postURL(a.href),alt=String(a.querySelector('img')?.alt||'').replace(/\s+(created by|creado por) .*$/is,'').replace(/\s+/g,' ').trim();if(alt.length>3)names.set(url,alt.slice(0,150));const v=viewsOf(a);if(!got.has(url)||got.get(url)===null)got.set(url,v);}
     stale=got.size===before?stale+1:0;if(got.size>=m.max)break;window.scrollBy(0,innerHeight);await wait(700);blocked();
    }
    return{videos:[...got].slice(0,m.max).map(([url,views])=>({url,views,time:F.time(url),text:names.get(url)||''}))};

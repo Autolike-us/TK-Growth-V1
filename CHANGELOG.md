@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.4.2 — Scheduled videos
+- Reply helper: the date on a scheduled video is no longer taken for its number of views, so the video is left out.
+
 ## 1.4.1 — Your own videos only
 - Profiles without videos are read again (their name and Follow button stand in another part of the page). A profile that still cannot be read is skipped with a reason; three in a row pause the task.
 - Reply helper: reads comments only while your own video is open, holds the player, and leaves out scheduled and private videos.

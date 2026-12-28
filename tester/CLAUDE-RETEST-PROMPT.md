@@ -1,4 +1,4 @@
-You are testing my Chrome extension, Aurora TikTok Studio 1.4.1 TEST, on my real TikTok account. This build is preview only.
+You are testing my Chrome extension, Aurora TikTok Studio 1.4.2 TEST, on my real TikTok account. This build is preview only.
 
 RULES
 - Never like, follow, unfollow, comment, message, save or share, and never press TikTok's own buttons for these.
@@ -20,7 +20,7 @@ After each check, put back what it changed: empty the words, never touch and day
 
 CHECKS (only these 4)
 Leave about 2 minutes between the checks, so TikTok does not show a captcha again.
-1. Panel: does it show version 1.4.1? If not, stop and tell me.
+1. Panel: does it show version 1.4.2? If not, stop and tell me.
 2. Commenters with words: Action "Follow accounts", From "A video’s commenters", Target https://www.tiktok.com/@nasa/video/7722259756647288077, "Only commenters who used these words": the, nasa, wow. Look at up to 10, limit 3. Start. Expect COMPLETED. Accounts without videos must no longer stop the task: each is previewed ("follow @name, who wrote …") or skipped with a reason. If one is "skipped: this profile could not be read", open that profile afterwards and tell me what it shows. @nasa itself must not be in the list.
 3. Never touch: do check 2 again, with one of the names it found in "Never touch these accounts". Expect that this name is gone, and that the message or the results say "1 on your never touch list".
 4. Press "Reply helper: read my comments". Expect DONE. My scheduled video must be left out ("Left out 1 without a view count") if it is still scheduled. Every comment in the results must be from one of my own videos. When it is done, is the page still on one of my own videos? If the text says that TikTok moved on to another video, copy it. "0 new comments" is a PASS if my newest videos have no comments from other people.
